@@ -1,0 +1,10 @@
+.DS_Store
+work/
+DerivedData/
+*.xcuserstate
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
