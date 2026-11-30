@@ -161,7 +161,7 @@ final class NativeReview: NSObject {
     private func analyze() {
         let original = text, version = revision
         attempted = original
-        let executable = UserDefaults.standard.string(forKey: "opencode.executable") ?? NSHomeDirectory() + "/.opencode/bin/opencode"
+        let executable = UserDefaults.standard.string(forKey: "opencode.executable") ?? OpenCodeLocator.defaultPath()
         let model = UserDefaults.standard.string(forKey: "opencode.model") ?? "opencode-go/glm-5.3-flash"
         let request = OpenCodeReview(executable: executable, model: model)
         client = request; setState("reviewing"); showBadge(title: "…")

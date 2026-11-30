@@ -96,6 +96,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--render-settings") {
     let page = CommandLine.arguments.firstIndex(of: "--page").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil } ?? "apps"
     let appearance = CommandLine.arguments.contains("--dark") ? "dark" : CommandLine.arguments.contains("--light") ? "light" : nil
     let controller = SettingsController()
+    if CommandLine.arguments.contains("--load-models") { controller.loadModelsAndWait() }
     controller.render(to: path, page: page, appearance: appearance)
     print(path)
     exit(0)

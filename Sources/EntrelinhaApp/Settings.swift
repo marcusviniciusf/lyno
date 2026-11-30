@@ -1,4 +1,5 @@
 import AppKit
+import EntrelinhaCore
 
 final class SettingsController: NSObject {
     let window: NSWindow
@@ -18,6 +19,8 @@ final class SettingsController: NSObject {
     private var lastLoadedPath: String?
     private var feedbackState = "idle"
     private var modelCount = 0
+    private var suggestedModel: String?
+    private let suggestButton = NSButton()
     private var page = "apps"
 
     private static let apps: [(id: String, name: String, note: String, color: NSColor)] = [
@@ -37,7 +40,7 @@ final class SettingsController: NSObject {
         window.isMovableByWindowBackground = true
         window.center()
 
-        executable.stringValue = UserDefaults.standard.string(forKey: "opencode.executable") ?? NSHomeDirectory() + "/.opencode/bin/opencode"
+        executable.stringValue = UserDefaults.standard.string(forKey: "opencode.executable") ?? OpenCodeLocator.defaultPath()
         executable.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
         executable.isEditable = true
         executable.isSelectable = true
@@ -568,7 +571,10 @@ final class SettingsController: NSObject {
         formStack.addArrangedSubview(modelLabel)
         formStack.addArrangedSubview(model)
         formStack.addArrangedSubview(actions)
+        configure(suggestButton, "", #selector(useSuggestedModel))
+        suggestButton.isHidden = suggestedModel == nil
         formStack.addArrangedSubview(feedback)
+        formStack.addArrangedSubview(suggestButton)
         add(form, to: stack)
 
         let footer = NSStackView()
@@ -716,6 +722,11 @@ final class SettingsController: NSObject {
         select("permissions")
     }
     @objc private func loadModels() { run(arguments: ["models"], listing: true) }
+    @objc private func useSuggestedModel() {
+        guard let suggestion = suggestedModel else { return }
+        model.stringValue = suggestion
+        save()
+    }
     @objc private func testConnection() { run(arguments: ["service", "status"], listing: false) }
     @objc private func save() {
         let path = executable.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -779,7 +790,11 @@ final class SettingsController: NSObject {
         button.action = action
     }
 
-    private func setFeedback(_ state: String) { feedbackState = state; refreshFeedback() }
+    private func setFeedback(_ state: String) {
+        feedbackState = state
+        if state != "missing" { suggestedModel = nil }
+        refreshFeedback()
+    }
 
     private func refreshFeedback() {
         switch feedbackState {
@@ -789,12 +804,21 @@ final class SettingsController: NSObject {
         case "saved": feedback.stringValue = L.t("Configurações salvas.", "Settings saved.")
         case "path": feedback.stringValue = L.t("Executável não encontrado. Verifique o caminho.", "Executable not found. Check the path.")
         case "model": feedback.stringValue = L.t("Use o formato provedor/modelo.", "Use provider/model format.")
+        case "missing": feedback.stringValue = L.t("Este modelo não está na lista do OpenCode. A revisão por IA vai falhar até você escolher outro.",
+                                                   "This model isn't in OpenCode's list. AI review will fail until you pick another.")
         case "empty": feedback.stringValue = L.t("Nenhum modelo listado. Informe o identificador.", "No models listed. Enter a model ID.")
         case "changed": feedback.stringValue = L.t("O caminho mudou. Atualize os modelos.", "The path changed. Refresh models.")
         case "failed": feedback.stringValue = L.t("Consulta falhou ou excedeu 15 segundos. Tente novamente.", "Request failed or exceeded 15 seconds. Try again.")
         case "service": feedback.stringValue = L.t("Serviço reportado pelo OpenCode. Modelo e credencial não testados.", "Service reported by OpenCode. Model and credential not tested.")
         default: feedback.stringValue = L.t("Escolha seu modelo de revisão.", "Choose your review model.")
         }
+        feedback.textColor = feedbackState == "missing" ? Brand.orange : .secondaryLabelColor
+        if let suggestion = suggestedModel {
+            let name = suggestion.split(separator: "/").last.map(String.init) ?? suggestion
+            suggestButton.title = L.t("Usar \(name)", "Use \(name)")
+            suggestButton.toolTip = suggestion
+        }
+        suggestButton.isHidden = suggestedModel == nil
     }
 
     private func run(arguments: [String], listing: Bool) {
@@ -825,11 +849,18 @@ final class SettingsController: NSObject {
                 guard self.executable.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) == path else { self.setFeedback("changed"); return }
                 guard ok else { self.setFeedback("failed"); return }
                 if listing {
-                    let values = text.split(whereSeparator: \.isNewline).map(String.init).filter { $0.contains("/") && !$0.contains(where: { $0.isWhitespace }) }
+                    let values = ModelCatalog.parse(text)
                     guard !values.isEmpty else { self.setFeedback("empty"); return }
-                    let selected = self.model.stringValue
+                    let selected = self.model.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
                     self.model.removeAllItems(); self.model.addItems(withObjectValues: values); self.model.stringValue = selected
-                    self.lastLoadedPath = path; self.modelCount = values.count; self.setFeedback("loaded")
+                    self.lastLoadedPath = path; self.modelCount = values.count
+                    if ModelCatalog.isMissing(selected, in: values) {
+                        self.suggestedModel = ModelCatalog.closest(to: selected, in: values)
+                        self.setFeedback("missing")
+                    } else {
+                        self.suggestedModel = nil
+                        self.setFeedback("loaded")
+                    }
                 } else {
                     let endpoint = text.trimmingCharacters(in: .whitespacesAndNewlines)
                     self.setFeedback(endpoint.hasPrefix("http://") || endpoint.hasPrefix("https://") ? "service" : "failed")
@@ -849,9 +880,16 @@ final class SettingsController: NSObject {
         if !busy && lastLoadedPath != executable.stringValue { loadModels() }
     }
 
+    func loadModelsAndWait(timeout: TimeInterval = 20) {
+        loadModels()
+        let deadline = Date().addingTimeInterval(timeout)
+        while busy && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+    }
+
     func render(to path: String, page target: String = "apps", appearance: String? = nil) {
         if let appearance { window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua) }
         if !target.isEmpty { select(target, animated: false) }
+        drawerHost?.alphaValue = 1
         window.setContentSize(NSSize(width: 720, height: 650))
         guard let content = window.contentView else { return }
         content.layoutSubtreeIfNeeded()
