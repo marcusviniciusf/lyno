@@ -91,6 +91,15 @@ if let index = CommandLine.arguments.firstIndex(of: "--render-popover") {
     print(path)
     exit(0)
 }
+if let index = CommandLine.arguments.firstIndex(of: "--render-settings") {
+    let path = CommandLine.arguments.count > index + 1 ? CommandLine.arguments[index + 1] : "work/settings-sample.png"
+    let page = CommandLine.arguments.firstIndex(of: "--page").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil } ?? "apps"
+    let appearance = CommandLine.arguments.contains("--dark") ? "dark" : CommandLine.arguments.contains("--light") ? "light" : nil
+    let controller = SettingsController()
+    controller.render(to: path, page: page, appearance: appearance)
+    print(path)
+    exit(0)
+}
 let delegate = EntrelinhaApp()
 app.delegate = delegate
 app.setActivationPolicy(.regular)

@@ -4,7 +4,7 @@ Contexto registrado em 27/10/2026. Cole este documento no novo harness e disponi
 
 ## Projeto e fontes de verdade
 
-Trabalhe em `/Users/marcusvinicius/Documents/projects/entrelinha`.
+Trabalhe na raiz do repositório do Entrelinha.
 
 Leia primeiro:
 

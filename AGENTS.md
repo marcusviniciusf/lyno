@@ -6,7 +6,11 @@ Personal macOS writing assistant for Brazilian Portuguese and English. Current p
 
 ## Stack and project map
 
-- `spikes/macos-accessibility/`: native Swift/AppKit application, Accessibility integration, review panel, OpenCode adapter, settings, and build script.
+- `Sources/EntrelinhaCore/`: review contract, response parsing, validation. No AppKit; unit tested.
+- `Sources/EntrelinhaApp/`: Swift/AppKit application, Accessibility integration, review panel, OpenCode adapter, settings, menu bar.
+- `Tests/EntrelinhaCoreTests/`: contract tests over JSON transport and validation.
+- `Package.swift`: SwiftPM manifest; no third-party dependencies.
+- `scripts/bundle.sh`, `scripts/generate-icon.swift`: assemble and sign `work/Entrelinha.app`.
 - `preview/index.html`: standalone HTML/CSS/JS interaction preview. It uses fixed examples and does not connect to models or other apps.
 - `assets/`: product icon source.
 - `docs/research/`, `docs/evidence/`, `docs/archive/`: research, recorded visual evidence, and historical artifacts.
@@ -17,11 +21,12 @@ Personal macOS writing assistant for Brazilian Portuguese and English. Current p
 
 Run from the project root:
 
-- Build the native diagnostic: `rtk proxy python3 spikes/macos-accessibility/build.py`.
-- List tasks: `rtk proxy tasks list`.
-- Validate backlog: `rtk proxy tasks check`.
+- Build: `swift build`.
+- Test: `swift test`.
+- Bundle the app: `./scripts/bundle.sh` (writes ignored `work/Entrelinha.app`).
+- Backlog: read and edit `tasks/entrelinha/tasks.json` directly; the `tasks` CLI is not on PATH in this environment.
 
-The native build requires macOS tools `swift`, `swiftc`, `iconutil`, and `codesign`. It writes generated output to ignored `work/`; it does not install or launch the app. No automated test command is currently maintained at the project root; verify task-specific test instructions before relying on older files under `work/`.
+The bundle requires macOS tools `swift`, `iconutil`, and `codesign`. It does not install or launch the app. CI runs `swift build` and `swift test` on `macos-latest`.
 
 ## Product and safety constraints
 

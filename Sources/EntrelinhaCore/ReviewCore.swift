@@ -1,17 +1,38 @@
 import Foundation
-struct ReviewIssue: Codable {
-    let original: String
-    let replacement: String
-    let category: String
-    let explanation: String
+
+public struct ReviewIssue: Codable, Equatable {
+    public let original: String
+    public let replacement: String
+    public let category: String
+    public let explanation: String
+    public init(original: String, replacement: String, category: String, explanation: String) {
+        self.original = original
+        self.replacement = replacement
+        self.category = category
+        self.explanation = explanation
+    }
 }
-struct RewriteOption: Codable { let tone: String; let text: String }
-struct ReviewResponse: Codable {
-    let issues: [ReviewIssue]
-    let rewrites: [RewriteOption]
-    func validated(for text: String) -> ReviewResponse {
+
+public struct RewriteOption: Codable, Equatable {
+    public let tone: String
+    public let text: String
+    public init(tone: String, text: String) {
+        self.tone = tone
+        self.text = text
+    }
+}
+
+public struct ReviewResponse: Codable {
+    public let issues: [ReviewIssue]
+    public let rewrites: [RewriteOption]
+    public init(issues: [ReviewIssue], rewrites: [RewriteOption]) {
+        self.issues = issues
+        self.rewrites = rewrites
+    }
+
+    public func validated(for text: String) -> ReviewResponse {
         let ns = text as NSString
-        let valid = issues.prefix(20).filter { issue in
+        let valid = issues.filter { issue in
             guard !issue.original.isEmpty, issue.original != issue.replacement,
                   issue.original.utf16.count <= 2000, issue.replacement.utf16.count <= 4000,
                   ["correction", "improvement"].contains(issue.category) else { return false }
@@ -20,10 +41,11 @@ struct ReviewResponse: Codable {
             let rest = NSRange(location: NSMaxRange(first), length: ns.length - NSMaxRange(first))
             return ns.range(of: issue.original, range: rest).location == NSNotFound
         }
-        let options = rewrites.prefix(3).filter { !$0.text.isEmpty && $0.text != text && $0.text.utf16.count <= 8000 }
-        return ReviewResponse(issues: Array(valid), rewrites: Array(options))
+        let options = rewrites.filter { !$0.text.isEmpty && $0.text != text && $0.text.utf16.count <= 8000 }
+        return ReviewResponse(issues: Array(valid.prefix(20)), rewrites: Array(options.prefix(3)))
     }
-    static func parse(events: Data, source: String) throws -> ReviewResponse {
+
+    public static func parse(events: Data, source: String) throws -> ReviewResponse {
         var text = ""
         for line in String(decoding: events, as: UTF8.self).split(whereSeparator: \.isNewline) {
             guard let data = String(line).data(using: .utf8),
@@ -37,7 +59,12 @@ struct ReviewResponse: Codable {
             raw = String(cleaned[cleaned.index(after: newline)..<end.lowerBound])
         } else { raw = cleaned }
         guard let data = raw.data(using: .utf8) else { throw ReviewFailure.response }
-        return try JSONDecoder().decode(ReviewResponse.self, from: data).validated(for: source)
+        do {
+            return try JSONDecoder().decode(ReviewResponse.self, from: data).validated(for: source)
+        } catch {
+            throw ReviewFailure.response
+        }
     }
 }
-enum ReviewFailure: Error { case cancelled, executable, provider, response, timeout, isolation }
+
+public enum ReviewFailure: Error, Equatable { case cancelled, executable, provider, response, timeout, isolation }

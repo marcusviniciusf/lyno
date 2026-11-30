@@ -1,4 +1,5 @@
 import Foundation
+import EntrelinhaCore
 
 // One ephemeral deny-all session per review. No user session is reused.
 final class OpenCodeReview {

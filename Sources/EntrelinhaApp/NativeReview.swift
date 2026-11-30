@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import EntrelinhaCore
 
 private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
     var value: CFTypeRef?
@@ -59,7 +60,11 @@ private final class PopoverCard: NSView {
 
 final class NativeReview: NSObject {
     static let shared = NativeReview()
-    private let allowlist = ["at.studio.AsideBrowser", "net.whatsapp.WhatsApp", "me.paolino.fastsapp"]
+    static let allowlist = ["at.studio.AsideBrowser", "net.whatsapp.WhatsApp", "me.paolino.fastsapp"]
+    private var allowlist: [String] { Self.allowlist }
+    private var disabledApps: Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: "review.disabledApps") ?? [])
+    }
     private var enabled = false
     private var timer: Timer?
     private var field: AXUIElement?
@@ -89,6 +94,16 @@ final class NativeReview: NSObject {
         invalidate(); field = nil; text = ""; attempted = ""
         setState(value ? "waiting" : "paused")
     }
+    func isAppEnabled(_ bundle: String) -> Bool { !disabledApps.contains(bundle) }
+    func setAppEnabled(_ bundle: String, _ enabled: Bool) {
+        var next = disabledApps
+        if enabled { next.remove(bundle) } else { next.insert(bundle) }
+        UserDefaults.standard.set(Array(next).sorted(), forKey: "review.disabledApps")
+        if !enabled, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle {
+            invalidate(); field = nil; text = ""; attempted = ""; setState("waiting")
+        }
+        NotificationCenter.default.post(name: .reviewStateChanged, object: nil)
+    }
     var isEnabled: Bool { enabled }
     var diagnostics: [String: Any] { ["issues": response?.issues.count ?? 0, "rewrites": response?.rewrites.count ?? 0, "underlineCount": underlineWindows.count] }
     private func setState(_ value: String) {
@@ -110,7 +125,8 @@ final class NativeReview: NSObject {
         guard enabled else { return }
         guard PermissionMonitor.shared.trusted else { invalidate(); setState("permission"); return }
         guard let front = NSWorkspace.shared.frontmostApplication,
-              let bundle = front.bundleIdentifier, allowlist.contains(bundle) else {
+              let bundle = front.bundleIdentifier, allowlist.contains(bundle),
+              isAppEnabled(bundle) else {
             // Do not read another app's tree or retain its text after leaving supported apps.
             if field != nil { invalidate(); field = nil; text = ""; attempted = "" }
             setState("waiting"); return
@@ -464,7 +480,7 @@ final class NativeReview: NSObject {
               let front = NSWorkspace.shared.frontmostApplication,
               front.processIdentifier == pid || front.processIdentifier == ProcessInfo.processInfo.processIdentifier,
               let app = NSRunningApplication(processIdentifier: pid) else { setState("stale"); invalidate(); return }
-        app.activate(options: [.activateIgnoringOtherApps])
+        app.activate(from: NSRunningApplication.current, options: [])
         _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
         guard let current = focused(in: pid), CFEqual(current, field), let value = rangeValue(range),
               AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success,

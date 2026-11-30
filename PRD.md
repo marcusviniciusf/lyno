@@ -10,7 +10,7 @@ Criar um assistente pessoal de escrita para macOS, com correções em inglês e 
 
 Primeira versão: usar o OpenCode existente no Mac e permitir escolher o modelo. Provedores diretos por API key e modelos locais opcionais são evoluções posteriores, sem bloquear a primeira entrega.
 
-O produto começa para uso pessoal. Existe possibilidade de abrir o código futuramente; publicação e licença permanecem indefinidas.
+O produto começa para uso pessoal e o código será aberto sob licença MIT. A publicação do repositório acontece depois das Fases 0–2 do roadmap, quando não houver mais dados pessoais no histórico.
 
 ## 2. Problema
 
@@ -138,8 +138,8 @@ Existe uma prévia HTML interativa com exemplos determinísticos em inglês e po
 
 Arquivos atuais:
 
-- `/Users/marcusvinicius/Documents/projects/entrelinha/docs/archive/original-preview/previa.html`
-- `/Users/marcusvinicius/Documents/projects/entrelinha/docs/archive/original-preview/inspecao.md`
+- `docs/archive/original-preview/previa.html`
+- `docs/archive/original-preview/inspecao.md`
 
 A prévia não se conecta ao OpenCode, não corrige textos arbitrários com IA e não atua sobre campos de outros aplicativos.
 
