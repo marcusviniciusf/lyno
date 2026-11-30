@@ -1,30 +1,33 @@
 # Entrelinha — status
 
-Atualizado: 2026-11-30 08:48 -03
+Atualizado: 2026-11-30 08:49 -03
 
 ## Trabalho atual
 
-- Tarefa: ENT-029 — criar repositório Git e enviar versão inicial.
-- Objetivo: versionar o projeto na branch `main`, criar remoto privado no GitHub e enviar o README e fontes.
-- Estado: Git local inicializado em `main`; 39 arquivos do projeto preparados; commit e remoto ainda pendentes.
+- ENT-029 concluída: repositório Git criado e versão inicial enviada.
+- GitHub: [marcusviniciusf/entrelinha](https://github.com/marcusviniciusf/entrelinha), privado.
+- Branch `main` rastreia `origin/main`; commit inicial `0dafa84`.
 
 ## Código e ambiente
 
-- Branch: `main`; sem commit inicial ainda.
-- Remoto: a criar em `github.com/marcusviniciusf/entrelinha`, privado.
-- Serviços: prévia em `http://127.0.0.1:8773/preview/` não verificada nesta atualização.
-- Builds e app em execução: não verificados nesta atualização.
+- Versionados: README, AGENTS, PRD, design, Swift, prévia, evidências, pesquisa e tasks.
+- Ignorados: `work/` (builds, diagnósticos locais e saídas de testes), `.DS_Store` e arquivos locais de credenciais.
+- Serviço da prévia `http://127.0.0.1:8773/preview/`: não verificado nesta atualização.
+- Build/app em execução: não verificados nesta atualização.
+- Após o commit de status/backlog, o diretório local e `origin/main` ficam sincronizados.
 
 ## Validação
 
-- 2026-11-30: `rtk proxy tasks check` — passou, 29 tarefas sem inconsistências.
-- Padrões comuns de tokens/chaves foram procurados nos arquivos de texto fora de `work/`; nenhum encontrado. `work/` e `.DS_Store` estão excluídos do Git.
-- Revisar `git diff --cached --check` e lista de arquivos antes do commit.
+- `rtk proxy git diff --cached --check` — passou.
+- `rtk proxy tasks check` — passou, 29 tarefas sem inconsistências.
+- `rtk proxy gh repo view marcusviniciusf/entrelinha` — confirmou repo privado e branch padrão `main`.
+- `rtk proxy git ls-remote --heads origin main` — confirmou o push inicial na branch remota `main`.
+- Busca por padrões comuns de tokens/chaves nos arquivos de texto fora de `work/` — nenhum resultado.
 
 ## Próximo passo
 
-Criar o remoto privado, enviar `main`, atualizar esta seção e registrar evidência na ENT-029.
+Retomar ENT-022: validar sugestões no campo sintético do Aside, em primeiro plano. O teste foi adiado pelo usuário; não há aceite ponta a ponta ainda. WhatsApp e ZapFast também aguardam validação individual.
 
 ## Contexto do produto
 
-Assistente pessoal PT/EN no campo real. Primeiro motor OpenCode. Aside, WhatsApp e ZapFast ainda aguardam aceite individual de integração. Direção de design contextual em `PRD.md`/`DESIGN.md`; evidência e limitações em `docs/research/ENT-022-inline-review.md` e nas tasks.
+Assistente pessoal PT/EN no campo real. OpenCode é a conexão inicial; o provedor selecionado pode receber o texto. Modelos locais, API keys diretas e release pública são evoluções futuras. Ver [PRD](../PRD.md), [DESIGN](../DESIGN.md), [ENT-022](research/ENT-022-inline-review.md) e backlog.

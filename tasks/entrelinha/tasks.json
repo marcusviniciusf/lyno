@@ -521,11 +521,21 @@
       "id": "ENT-029",
       "title": "Criar repositório Git e enviar versão inicial",
       "description": "Inicializar Git na branch main, incluir README e arquivos do projeto, excluir arquivos locais/segredos com gitignore, criar remoto privado entrelinha no GitHub e enviar commit inicial. Aceite: git status limpo, branch main rastreando origin/main, repo privado acessível e tasks check válido.",
-      "status": "in_progress",
+      "status": "completed",
       "priority": "high",
       "phase": "A",
       "created_at": "2026-11-30",
-      "updated_at": "2026-11-30"
+      "updated_at": "2026-11-30",
+      "history": [
+        {
+          "at": "2026-11-30",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "Git inicializado em main; 39 arquivos de fonte/docs/preview/evidências/tasks versionados. work/ e .DS_Store ignorados; busca por padrões comuns de credenciais nos arquivos de texto fora de work não encontrou resultados. Commit inicial 0dafa84e197db4db4e98ec1aabdef04e04581869. Criado GitHub privado https://github.com/marcusviniciusf/entrelinha; push main confirmou origin/main; branch padrão main e repo privado verificados. Atualização final de status/task seguirá no próximo commit."
+        }
+      ],
+      "completed_at": "2026-11-30",
+      "evidence": "Git inicializado em main; 39 arquivos de fonte/docs/preview/evidências/tasks versionados. work/ e .DS_Store ignorados; busca por padrões comuns de credenciais nos arquivos de texto fora de work não encontrou resultados. Commit inicial 0dafa84e197db4db4e98ec1aabdef04e04581869. Criado GitHub privado https://github.com/marcusviniciusf/entrelinha; push main confirmou origin/main; branch padrão main e repo privado verificados. Atualização final de status/task seguirá no próximo commit."
     }
   ],
   "schema_version": 1
