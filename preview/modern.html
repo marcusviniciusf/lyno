@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrelinha — modern UI preview</title>
+<style>
+:root{--r:14px}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif}
+.app{
+  --bg:#f5f5f7;--glass:rgba(255,255,255,.72);--glass-strong:rgba(255,255,255,.9);--line:rgba(0,0,0,.08);
+  --text:#1d1d1f;--sub:#6e6e73;--faint:#a1a1a6;--hover:rgba(0,0,0,.05);--field:#fff;
+  --brand:#5e5ce6;--brand2:#bf5af2;--ok:#30d158;
+  --spell:#ff3b30;--gram:#ff9500;--style:#0a84ff;--rew:#af52de;
+  --shadow:0 1px 0 rgba(255,255,255,.6) inset,0 24px 60px -12px rgba(20,20,40,.28),0 0 0 .5px rgba(0,0,0,.08);
+  color:var(--text)
+}
+.app.dark{
+  --bg:#1c1c1e;--glass:rgba(40,40,44,.72);--glass-strong:rgba(44,44,48,.92);--line:rgba(255,255,255,.1);
+  --text:#f5f5f7;--sub:#a1a1a6;--faint:#6e6e73;--hover:rgba(255,255,255,.07);--field:#2c2c2e;
+  --spell:#ff453a;--gram:#ff9f0a;--style:#409cff;--rew:#bf5af2;
+  --shadow:0 1px 0 rgba(255,255,255,.08) inset,0 24px 60px -12px rgba(0,0,0,.6),0 0 0 .5px rgba(255,255,255,.12)
+}
+/* top nav */
+.nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pill{border:0;background:var(--hover);color:var(--text);padding:6px 12px;border-radius:999px;font:inherit;font-weight:500;cursor:pointer}
+.pill.on{background:var(--text);color:var(--bg)}
+.spacer{flex:1}
+.seg{display:inline-flex;background:var(--hover);border-radius:999px;padding:2px}
+.seg button{border:0;background:none;color:var(--sub);padding:4px 10px;border-radius:999px;font:inherit;font-size:12px;cursor:pointer}
+.seg button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+section{display:none}section.on{display:block}
+/* desktop stage */
+.stage{position:relative;border-radius:var(--r);overflow:hidden;padding:44px 28px 28px;min-height:440px;
+  background:radial-gradient(1200px 500px at 0% 0%,#c7d2fe 0,transparent 55%),radial-gradient(900px 600px at 100% 100%,#f5d0fe 0,transparent 55%),radial-gradient(700px 400px at 80% 10%,#bae6fd 0,transparent 50%),#eef0ff}
+.dark .stage{background:radial-gradient(1200px 500px at 0% 0%,#312e81 0,transparent 55%),radial-gradient(900px 600px at 100% 100%,#581c87 0,transparent 55%),radial-gradient(700px 400px at 80% 10%,#0c4a6e 0,transparent 50%),#0b0b14}
+.menubar{position:absolute;inset:0 0 auto 0;height:26px;display:flex;align-items:center;gap:14px;padding:0 14px;font-size:12px;font-weight:500;background:rgba(255,255,255,.35);backdrop-filter:blur(20px)}
+.dark .menubar{background:rgba(0,0,0,.3)}
+.menubar .r{margin-left:auto;display:flex;gap:12px;align-items:center}
+.mbicon{width:22px;height:18px;border-radius:5px;display:grid;place-items:center;cursor:pointer}
+.mbicon.on{background:rgba(127,127,127,.3)}
+.glass{background:var(--glass);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);box-shadow:var(--shadow);border-radius:16px}
+/* fake app window */
+.win{border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow);max-width:640px;margin:0 auto}
+.titlebar{height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:12px}
+.dots{display:flex;gap:7px;margin-right:8px}.dots i{width:11px;height:11px;border-radius:50%;background:#ff5f57}.dots i:nth-child(2){background:#febc2e}.dots i:nth-child(3){background:#28c840}
+.chat{padding:16px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.bubble{max-width:70%;padding:8px 12px;border-radius:16px;background:var(--field);box-shadow:0 0 0 .5px var(--line)}
+.bubble.me{align-self:flex-end;background:var(--brand);color:#fff}
+.composer{display:flex;gap:10px;align-items:flex-end;padding:12px 14px;border-top:1px solid var(--line)}
+.field{position:relative;flex:1;background:var(--field);border-radius:12px;padding:10px 44px 10px 12px;font-size:14px;line-height:1.7;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.04)}
+.send{width:34px;height:34px;border-radius:50%;background:var(--brand);display:grid;place-items:center;color:#fff;flex:none}
+/* underlines */
+.u{cursor:pointer;border-radius:3px;text-decoration:underline;text-decoration-thickness:2.5px;text-underline-offset:5px;transition:background .15s}
+.u.spell{text-decoration-color:var(--spell)}.u.gram{text-decoration-color:var(--gram)}.u.style{text-decoration-color:var(--style)}
+.u:hover,.u.active{background:color-mix(in srgb,currentColor 0%,transparent)}
+.u.spell.active,.u.spell:hover{background:color-mix(in srgb,var(--spell) 14%,transparent)}
+.u.gram.active,.u.gram:hover{background:color-mix(in srgb,var(--gram) 16%,transparent)}
+.u.style.active,.u.style:hover{background:color-mix(in srgb,var(--style) 14%,transparent)}
+.fixed{animation:flash 1s ease}
+@keyframes flash{0%{background:color-mix(in srgb,var(--ok) 35%,transparent)}100%{background:transparent}}
+/* badge */
+.badge{position:absolute;right:8px;bottom:8px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;cursor:pointer;
+  background:conic-gradient(var(--spell) 0 var(--a,40%),var(--gram) 0 var(--b,70%),var(--style) 0);padding:2.5px}
+.badge span{width:100%;height:100%;border-radius:50%;background:var(--field);color:var(--text);display:grid;place-items:center}
+.badge.clear{background:var(--ok)}
+.badge.busy{background:conic-gradient(var(--brand),var(--brand2),var(--brand));animation:spin 1.2s linear infinite}
+.badge.busy span{animation:spin 1.2s linear infinite reverse}
+@keyframes spin{to{transform:rotate(1turn)}}
+/* card */
+.card{width:340px;padding:14px;position:absolute;z-index:5}
+.card.static{position:relative;width:auto}
+.ch{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dot{width:8px;height:8px;border-radius:50%}
+.kind{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.src{margin-left:auto;font-size:11px;color:var(--sub);display:flex;align-items:center;gap:4px;background:var(--hover);padding:2px 8px;border-radius:999px}
+.x{border:0;background:none;color:var(--faint);cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+.diff{font-size:16px;margin:2px 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.diff del{color:var(--sub);text-decoration-color:var(--faint)}
+.diff .arrow{color:var(--faint)}
+.diff ins{text-decoration:none;font-weight:600;background:color-mix(in srgb,var(--ok) 18%,transparent);padding:1px 6px;border-radius:6px}
+.why{color:var(--sub);font-size:12.5px;margin-bottom:12px}
+.acts{display:flex;gap:6px;align-items:center}
+.btn{white-space:nowrap;border:0;font:inherit;font-weight:500;font-size:12.5px;padding:6px 12px;border-radius:8px;cursor:pointer;background:var(--hover);color:var(--text);display:inline-flex;gap:6px;align-items:center}
+.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;box-shadow:0 4px 14px -4px color-mix(in srgb,var(--brand) 70%,transparent)}
+.btn.ghost{background:none;color:var(--sub)}
+kbd{font:600 10px/1 -apple-system,system-ui;padding:2px 4px;border-radius:4px;background:rgba(127,127,127,.18);color:inherit;opacity:.8}
+.cf{display:flex;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.tabs{display:inline-flex;background:var(--hover);border-radius:8px;padding:2px}
+.tabs button{border:0;background:none;color:var(--sub);font:inherit;font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer}
+.tabs button.on{background:var(--glass-strong);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.count{margin-left:auto;color:var(--faint);font-size:11.5px;display:flex;gap:2px;align-items:center}
+.count button{border:0;background:none;color:var(--sub);cursor:pointer;font-size:14px;padding:0 4px}
+.tone{padding:10px;border-radius:10px;background:var(--hover);margin-bottom:6px;cursor:pointer;transition:transform .1s}
+.tone:hover{outline:1.5px solid color-mix(in srgb,var(--rew) 55%,transparent)}
+.tone b{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--rew)}
+.tone p{margin:3px 0 0;font-size:13px}
+.legend{display:flex;gap:14px;justify-content:center;margin-top:14px;font-size:12px;color:var(--text)}
+.legend span{display:flex;gap:6px;align-items:center}
+.samples{display:flex;justify-content:center;margin-bottom:12px}
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 14px;font-size:12.5px;display:flex;gap:10px;align-items:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1;pointer-events:auto}
+.toast a{color:var(--brand);font-weight:600;cursor:pointer}
+/* states grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.sk{height:10px;border-radius:6px;background:linear-gradient(90deg,var(--hover) 0,rgba(127,127,127,.22) 50%,var(--hover) 100%);background-size:200% 100%;animation:sh 1.3s infinite;margin:7px 0}
+@keyframes sh{to{background-position:-200% 0}}
+.label{font-size:11px;color:var(--sub);margin:0 0 6px 2px;font-weight:500}
+.big{display:flex;gap:10px;align-items:center}
+.ico{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;font-size:16px;flex:none}
+/* menu */
+.menu{position:absolute;right:58px;top:32px;width:290px;padding:6px;z-index:4}
+.mh{display:flex;align-items:center;gap:10px;padding:8px 8px 10px}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-weight:700}
+.status{font-size:11.5px;color:var(--ok);display:flex;align-items:center;gap:5px}
+.status::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.mi{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:default}
+.mi:hover{background:var(--brand);color:#fff}.mi:hover .muted{color:rgba(255,255,255,.8)}
+.muted{color:var(--sub);font-size:12px;margin-left:auto}
+.sep{height:1px;background:var(--line);margin:5px 8px}
+.sw{width:30px;height:18px;border-radius:999px;background:rgba(127,127,127,.35);position:relative;margin-left:auto;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .2s}
+.sw.on{background:var(--ok)}.sw.on::after{left:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 8px 8px}
+.stat{background:var(--hover);border-radius:10px;padding:8px;text-align:center}
+.stat b{display:block;font-size:17px}.stat small{color:var(--sub);font-size:10.5px}
+/* settings */
+.settings{display:flex;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow);height:620px;max-width:700px;margin:0 auto}
+.side{width:190px;flex:none;padding:12px 8px;background:var(--glass);border-right:1px solid var(--line)}
+.side .dots{padding:4px 6px 14px}
+.navi{display:flex;gap:9px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-weight:500}
+.navi.on{background:var(--hover)}
+.si{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:12px}
+.main{flex:1;padding:20px 24px;overflow:auto}
+/* control center settings */
+svg.i{width:16px;height:16px;flex:none}
+.si svg{width:62%;height:62%}
+.cc{display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--bg);box-shadow:var(--shadow);height:660px;max-width:700px;margin:0 auto}
+.cc-top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--glass)}
+.cc-top .dots{margin-right:4px}
+.logo.sm{width:22px;height:22px;border-radius:7px;font-size:12px}
+.hchip,.fchip{border:0;font:inherit;font-size:11.5px;font-weight:500;display:inline-flex;gap:5px;align-items:center;padding:3px 9px 3px 7px;border-radius:999px;cursor:pointer;color:var(--text);background:var(--hover)}
+.hchip{color:color-mix(in srgb,var(--ok) 75%,var(--text));background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.hchip.warn{color:color-mix(in srgb,var(--gram) 75%,var(--text));background:color-mix(in srgb,var(--gram) 16%,transparent)}
+.hchip svg,.fchip svg{width:13px;height:13px}
+.fchip.on{background:var(--text);color:var(--bg)}
+.cc-live{margin:14px 16px 0;padding:12px 16px;border-radius:14px;background:var(--field);box-shadow:0 0 0 .5px var(--line);position:relative}
+.cc-live p{margin:0;font-size:15px;line-height:1.9}
+.live-l{position:absolute;top:-8px;left:12px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);background:var(--bg);padding:0 6px;border-radius:4px}
+.pipe{position:relative;display:grid;grid-template-columns:repeat(5,1fr);padding:16px 8px 6px}
+.flowline{position:absolute;left:10%;right:10%;top:54px;height:2px;border-radius:2px;background:linear-gradient(90deg,#0a84ff,#ff453a,#ff9f0a,var(--brand),#ff2d55);opacity:.45}
+.flowline span{position:absolute;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--text);box-shadow:0 0 10px var(--text);animation:travel 3.2s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes travel{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:100%;opacity:0}}
+.node{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:var(--text);font:inherit;cursor:pointer;padding:0 2px 14px}
+.node em{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin-bottom:4px}
+.node .ni{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--c),var(--c2));box-shadow:0 8px 18px -8px var(--c),0 0 0 4px var(--bg);transition:transform .15s}
+.node .ni svg{width:22px;height:22px}
+.node:hover .ni{transform:translateY(-2px)}
+.node b{font-size:12.5px;margin-top:6px}
+.node small{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.node.on .ni{box-shadow:0 8px 18px -8px var(--c),0 0 0 4px var(--bg),0 0 0 6px var(--c)}
+.node.on::after{content:"";position:absolute;bottom:-7px;left:50%;width:14px;height:14px;transform:translateX(-50%) rotate(45deg);background:var(--field);box-shadow:-.5px -.5px 0 var(--line)}
+.drawer{flex:1;margin:0 16px;padding:16px 18px;border-radius:14px 14px 0 0;background:var(--field);box-shadow:0 0 0 .5px var(--line)}
+.drawer h2{font-size:16px}
+.drawer .group{background:var(--bg)}
+.drawer .eng{background:var(--bg)}
+.cc-foot{display:flex;gap:6px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--glass)}
+.lang{font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--hover);color:var(--sub);margin-right:6px}
+.main h2{margin:0 0 4px;font-size:20px}
+.main .lead{color:var(--sub);margin:0 0 16px}
+.group{background:var(--field);border-radius:12px;box-shadow:0 0 0 .5px var(--line);margin-bottom:14px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .t small{display:block;color:var(--sub);font-size:11.5px}
+.row .ctl{margin-left:auto;display:flex;gap:6px;align-items:center}
+.sel{background:var(--hover);border-radius:7px;padding:4px 10px;font-size:12.5px}
+.eng{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--field);box-shadow:0 0 0 .5px var(--line);margin-bottom:8px;cursor:pointer}
+.eng.on{box-shadow:0 0 0 2px var(--brand)}
+.eng .radio{width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 1.5px var(--faint) inset;margin-left:auto;flex:none}
+.eng.on .radio{box-shadow:0 0 0 5px var(--brand) inset}
+.tag{white-space:nowrap;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px}
+.tag.local{background:color-mix(in srgb,var(--ok) 18%,transparent);color:color-mix(in srgb,var(--ok) 70%,var(--text))}
+.tag.remote{background:color-mix(in srgb,var(--gram) 18%,transparent);color:color-mix(in srgb,var(--gram) 70%,var(--text))}
+.tag.rec{background:color-mix(in srgb,var(--brand) 18%,transparent);color:var(--brand)}
+.flow{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:var(--hover);font-size:12.5px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--field);border-radius:999px;padding:3px 10px 3px 4px;box-shadow:0 0 0 .5px var(--line);margin:3px}
+.chip .av{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:10px}
+.words{display:flex;flex-wrap:wrap;gap:6px;padding:12px 14px}
+.word{background:var(--hover);border-radius:999px;padding:3px 10px;font-size:12.5px}
+/* onboarding */
+.ob{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.step{padding:18px;display:flex;flex-direction:column;gap:10px;min-height:300px}
+.step .n{font-size:11px;font-weight:600;color:var(--sub)}
+.step h3{margin:0;font-size:17px}
+.step p{margin:0;color:var(--sub);font-size:12.5px}
+.hero{height:96px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--brand) 25%,transparent),color-mix(in srgb,var(--brand2) 25%,transparent));font-size:30px}
+.step .btn{margin-top:auto;justify-content:center}
+.note{font-size:11.5px;color:var(--sub);text-align:center;margin-top:12px}
+/* themes */
+.solid .glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--glass-strong)}
+.shapes .u.gram{text-decoration-style:dashed}.shapes .u.style{text-decoration-style:dotted}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatch{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--sub);cursor:pointer;border:0;background:none;font-family:inherit}
+.swatch i{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 .5px var(--line)}
+.swatch.on i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--text)}
+.swatch.on{color:var(--text);font-weight:600}
+.pal{flex:1;min-width:150px;border:0;font:inherit;text-align:left;cursor:pointer;padding:10px 12px;border-radius:10px;background:var(--hover);color:var(--text)}
+.pal.on{box-shadow:0 0 0 2px var(--brand)}
+.pal .ln{display:flex;gap:6px;margin-top:8px}.pal .ln span{height:3px;flex:1;border-radius:2px}
+.demo{padding:14px;font-size:14px;line-height:1.9}
+.form{padding:12px 14px;display:grid;grid-template-columns:96px 1fr;gap:8px 12px;align-items:center}
+.form label{color:var(--sub);font-size:12px}
+.inp{width:100%;font:inherit;font-size:12.5px;padding:6px 9px;border-radius:7px;border:0;background:var(--hover);color:var(--text);outline:none}
+.inp:focus{box-shadow:0 0 0 2px var(--brand)}
+.inp.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.result{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:12px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.result.bad{background:color-mix(in srgb,var(--spell) 14%,transparent)}
+.custom{display:none}.custom.on{display:block}
+.tag-local{font-size:10px;padding:1px 6px;border-radius:99px;background:color-mix(in srgb,var(--ok) 25%,transparent);margin-left:4px;white-space:nowrap}
+.prog{height:4px;border-radius:99px;background:var(--hover);overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:40%;border-radius:99px;background:var(--brand);animation:prog 1.6s ease-in-out infinite}
+@keyframes prog{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+.spin-ico{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="nav">
+    <button class="pill on" data-s="inline">Inline review</button>
+    <button class="pill" data-s="states">Card states</button>
+    <button class="pill" data-s="menu">Menu bar</button>
+    <button class="pill" data-s="settings">Settings</button>
+    <button class="pill" data-s="onboarding">Onboarding</button>
+    <span class="spacer"></span>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  </div>
+
+  <!-- 1. INLINE -->
+  <section id="inline" class="on">
+    <div class="stage" id="stage">
+      <div class="menubar"><b></b><b>WhatsApp</b><span>File</span><span>Edit</span><span>View</span>
+        <span class="r"><span class="mbicon" title="Entrelinha">≡</span><span>Mon 30 Nov 09:41</span></span></div>
+      <div class="samples"><div class="seg" id="sample"><button class="on" data-x="en">English sample</button><button data-x="pt">Portuguese sample</button></div></div>
+      <div class="win">
+        <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div>Synthetic chat · test field</div>
+        <div class="chat">
+          <div class="bubble">Did you finish the draft?</div>
+          <div class="bubble me">Almost, sending an update now</div>
+        </div>
+        <div class="composer">
+          <div class="field" id="field"></div>
+          <div class="send">↑</div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--spell)"></i>Spelling · macOS</span>
+        <span><i class="dot" style="background:var(--gram)"></i>Grammar · rules + AI</span>
+        <span><i class="dot" style="background:var(--style)"></i>Style · AI</span>
+      </div>
+      <div class="glass card" id="card" hidden></div>
+      <div class="glass toast" id="toast"><span id="toastMsg">Applied</span><a id="undo">Undo ⌘Z</a></div>
+    </div>
+  </section>
+
+  <!-- 2. STATES -->
+  <section id="states">
+    <div class="stage" style="padding-top:28px">
+      <div class="grid">
+        <div><p class="label">Reviewing (first pass, on device)</p>
+          <div class="glass card static"><div class="ch"><i class="dot" style="background:var(--brand)"></i><span class="kind" style="color:var(--brand)">Checking</span><span class="src">◆ Apple Intelligence</span></div>
+          <div class="sk" style="width:70%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:45%"></div></div></div>
+        <div><p class="label">All clear</p>
+          <div class="glass card static"><div class="big"><div class="ico" style="background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)">✓</div><div><b>Looks good</b><div class="why" style="margin:0">No issues in 3 sentences. Rewrites still available.</div></div></div>
+          <div class="cf"><div class="tabs"><button class="on">Fix</button><button>Style</button><button>Rewrite</button></div></div></div></div>
+        <div><p class="label">Spelling with dictionary option</p>
+          <div class="glass card static"><div class="ch"><i class="dot" style="background:var(--spell)"></i><span class="kind" style="color:var(--spell)">Spelling</span><span class="src"> macOS</span></div>
+          <div class="diff"><del>Veho</del><span class="arrow">→</span><ins>Vero</ins></div><div class="why">Not in the dictionary. Is this a name?</div>
+          <div class="acts"><button class="btn primary">Accept <kbd>⏎</kbd></button><button class="btn">Add to dictionary</button><button class="btn ghost">Ignore</button></div></div></div>
+        <div><p class="label">Apple Intelligence off (never shown as "correct")</p>
+          <div class="glass card static"><div class="big"><div class="ico" style="background:color-mix(in srgb,var(--gram) 20%,transparent);color:var(--gram)">!</div><div><b>AI review is off</b><div class="why" style="margin:0">Apple Intelligence is not enabled. Spelling and rules still work.</div></div></div>
+          <div class="acts" style="margin-top:10px;flex-wrap:wrap"><button class="btn primary">Use Ollama <span class="tag-local">local</span></button><button class="btn">Choose another engine…</button></div>
+          <div class="why" style="margin:8px 0 0;font-size:11px">Ollama shows only when it's running. Turn Apple Intelligence back on and Entrelinha switches back by itself.</div></div></div>
+        <div><p class="label">Apple Intelligence getting ready (model downloading)</p>
+          <div class="glass card static"><div class="big"><div class="ico spin-ico" style="background:color-mix(in srgb,var(--brand) 18%,transparent);color:var(--brand)">◆</div><div><b>AI review is getting ready</b><div class="why" style="margin:0">Apple Intelligence is still downloading. Spelling and rules work now; AI review starts on its own.</div></div></div>
+          <div class="prog"><i></i></div></div></div>
+        <div><p class="label">After picking a fallback (header shows the destination)</p>
+          <div class="glass card static"><div class="ch"><i class="dot" style="background:var(--ok)"></i><span class="kind" style="color:var(--ok)">AI review on</span><span class="src">⌂ Ollama · stays on this Mac</span></div>
+          <div class="why" style="margin:6px 0 0">Saved as your fallback. Apple Intelligence takes over again when it's available.</div></div></div>
+        <div><p class="label">Text changed while reviewing</p>
+          <div class="glass card static"><div class="big"><div class="ico" style="background:var(--hover)">↻</div><div><b>Updating suggestions</b><div class="why" style="margin:0">Old results were discarded. Nothing was applied.</div></div></div></div></div>
+        <div><p class="label">Field not supported</p>
+          <div class="glass card static"><div class="big"><div class="ico" style="background:var(--hover)">⌀</div><div><b>Can't read this field</b><div class="why" style="margin:0">Password and protected fields are never read.</div></div></div>
+          <div class="acts" style="margin-top:10px"><button class="btn">Disable in this app</button></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. MENU BAR -->
+  <section id="menu">
+    <div class="stage">
+      <div class="menubar"><b></b><b>Finder</b><span>File</span><span>Edit</span>
+        <span class="r"><span class="mbicon on">≡</span><span>Mon 30 Nov 09:41</span></span></div>
+      <div class="glass menu">
+        <div class="mh"><div class="logo">e</div><div><b>Entrelinha</b><div class="status" id="mstatus">Active in WhatsApp</div></div></div>
+        <div class="stats"><div class="stat"><b>14</b><small>fixes today</small></div><div class="stat"><b>0.8s</b><small>avg AI</small></div><div class="stat"><b>0</b><small>sent online</small></div></div>
+        <div class="sep"></div>
+        <div class="mi">Check while typing<span class="sw on" id="sw1"></span></div>
+        <div class="mi">Pause for 1 hour<span class="muted">⌥⌘P</span></div>
+        <div class="mi">Disable in WhatsApp</div>
+        <div class="sep"></div>
+        <div class="mi">Engine<span class="muted">◆ Apple Intelligence · on device</span></div>
+        <div class="mi">Review language<span class="muted">Auto (PT/EN)</span></div>
+        <div class="sep"></div>
+        <div class="mi">Settings…<span class="muted">⌘,</span></div>
+        <div class="mi">Quit Entrelinha<span class="muted">⌘Q</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. SETTINGS -->
+  <section id="settings">
+    <div class="stage" style="padding-top:28px">
+      <div class="cc">
+        <div class="cc-top">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <div class="logo sm">e</div><b>Entrelinha</b>
+          <button class="hchip" data-p="perm" data-ic="a11y">Accessibility on</button>
+          <button class="hchip" data-p="privacy" data-ic="lock" id="hpriv">Stays on this Mac</button>
+          <span class="spacer"></span>
+          <span class="muted" style="margin:0">Check while typing</span><span class="sw on"></span>
+        </div>
+        <div class="cc-live">
+          <span class="live-l">Live preview</span>
+          <p>I <span class="u gram">has</span> finished <span class="u spell">teh</span> draft and we can <span class="u style">discuss about</span> it. A gente <span class="u gram">terminamos</span> amanhã.</p>
+        </div>
+        <div class="pipe">
+          <div class="flowline"><span></span></div>
+          <button class="node" data-p="apps" data-ic="apps" style="--c:#0a84ff;--c2:#64d2ff"><em>Where</em><b>Apps & sites</b><small id="v-apps">4 on · 2 blocked</small></button>
+          <button class="node" data-p="dict" data-ic="spell" style="--c:#ff453a;--c2:#ff9f0a"><em>Spelling</em><b>Dictionary</b><small>macOS · 10 words</small></button>
+          <button class="node" data-p="rules" data-ic="rules" style="--c:#ff9f0a;--c2:#ffd60a"><em>Grammar</em><b>Rules</b><small id="v-rules">6 PT/EN rules</small></button>
+          <button class="node" data-p="engines" data-ic="ai" style="--c:var(--brand);--c2:var(--brand2)"><em>AI</em><b>Engine</b><small id="v-ai">Apple Intelligence</small></button>
+          <button class="node" data-p="appearance" data-ic="look" style="--c:#ff2d55;--c2:#bf5af2"><em>Look</em><b>Appearance</b><small id="v-look">Indigo · Default</small></button>
+        </div>
+        <div class="main drawer" id="page"></div>
+        <div class="cc-foot">
+          <button class="fchip" data-p="general" data-ic="sliders">General</button>
+          <button class="fchip" data-p="privacy" data-ic="shield">Privacy</button>
+          <button class="fchip" data-p="perm" data-ic="a11y">Permissions</button>
+          <span class="spacer"></span><span class="muted" style="margin:0">v0.0.6 · MIT</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. ONBOARDING -->
+  <section id="onboarding">
+    <div class="stage" style="padding-top:28px">
+      <div class="ob">
+        <div class="glass step"><span class="n">1 of 4</span><div class="hero">✍️</div><h3>Write better, where you write</h3><p>Suggestions appear under your text in apps and the browser. Nothing changes until you accept it.</p><button class="btn primary">Get started</button></div>
+        <div class="glass step"><span class="n">2 of 4</span><div class="hero">✋</div><h3>Allow Accessibility</h3><p>Needed to read the focused field and place underlines. Password fields are never read.</p><button class="btn primary">Open System Settings</button></div>
+        <div class="glass step"><span class="n">3 of 4</span><div class="hero">◆</div><h3>Pick your AI engine</h3><p><b>Apple Intelligence</b> is ready on this Mac: free, on device. Spelling and rules always run locally.</p><button class="btn primary">Use Apple Intelligence</button><button class="btn ghost" style="margin-top:-4px">Other options…</button></div>
+        <div class="glass step"><span class="n">4 of 4</span><div class="hero">⌥E</div><h3>Try it</h3><p>Type in any supported field. Click an underline, or press <kbd>⌥E</kbd> to open the suggestion at your cursor.</p><button class="btn primary">Done</button></div>
+      </div>
+      <p class="note">Design preview only. Fixed examples; no model calls, no access to other apps.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const sv=d=>`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I={
+ apps:sv('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M6.5 6.5h.01M9 6.5h.01"/><path d="M8 13h8M8 16h5"/>'),
+ spell:sv('<path d="M3.5 17 7.5 6l4 11"/><path d="M5 13h5"/><path d="m14 14 2.5 2.5L21 11"/>'),
+ rules:sv('<path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>'),
+ ai:sv('<path d="M12 3.5 13.8 9 19 10.8 13.8 12.6 12 18l-1.8-5.4L5 10.8 10.2 9z"/><path d="m18.5 15.5.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/>'),
+ look:sv('<path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.5-1.1-.3-.4-.5-.8-.5-1.3 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5C21 6.3 17 3 12 3z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/>'),
+ sliders:sv('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+ shield:sv('<path d="M12 3 19 6v5c0 4.4-2.9 8.3-7 10-4.1-1.7-7-5.6-7-10V6z"/><path d="m9 12 2 2 4-4"/>'),
+ lock:sv('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+ a11y:sv('<circle cx="12" cy="4.5" r="1.6"/><path d="M5 8.5 12 10l7-1.5"/><path d="M12 10v4l-3 6M12 14l3 6"/>'),
+ chip:sv('<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4z"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/>'),
+ term:sv('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h3.5"/>'),
+ cloud:sv('<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.9A6 6 0 0 1 17.8 11 3.8 3.8 0 0 1 17.5 18.5z"/>'),
+ server:sv('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4"/>'),
+ check:sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>')
+};
+$$('[data-ic]').forEach(el=>{const ic=I[el.dataset.ic];if(el.classList.contains('node'))el.querySelector('em').insertAdjacentHTML('afterend',`<span class="ni">${ic}</span>`);else el.insertAdjacentHTML('afterbegin',ic)});
+const app=$('#app');
+// theme
+function setTheme(t){app.classList.toggle('dark',t==='dark');$$('#theme button').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+$$('#theme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+// sections
+$$('.pill').forEach(p=>p.onclick=()=>{$$('.pill').forEach(x=>x.classList.toggle('on',x===p));$$('section').forEach(s=>s.classList.toggle('on',s.id===p.dataset.s));hideCard()});
+
+// ---------- inline review ----------
+const SAMPLES={
+ en:{parts:["I has","g"," finished ","teh","s"," first version and we can ","discuss about","y"," it ","tomorow","s","."],
+  issues:{
+   "I has":{rep:"I have",kind:"gram",src:"Rule",why:"“I” takes “have”, not “has”."},
+   "teh":{rep:"the",kind:"spell",src:"macOS",why:"Possible misspelling."},
+   "discuss about":{rep:"discuss",kind:"style",src:"Apple Intelligence",why:"“Discuss” already means “talk about”."},
+   "tomorow":{rep:"tomorrow",kind:"spell",src:"macOS",why:"Possible misspelling."}},
+  rewrites:[["Clear","I've finished the first version, and we can discuss it tomorrow."],["Concise","First version done. Let's discuss it tomorrow."],["Professional","The first version is complete; we can review it together tomorrow."]]},
+ pt:{parts:["A gente ","terminamos","g"," a primeira ","versao","s"," e amanhã ","agente","g"," ","conversa sobre isso","y","."],
+  issues:{
+   "terminamos":{rep:"terminou",kind:"gram",src:"Rule",why:"“A gente” pede o verbo na 3ª pessoa do singular."},
+   "versao":{rep:"versão",kind:"spell",src:"macOS",why:"Falta o acento."},
+   "agente":{rep:"a gente",kind:"gram",src:"Rule",why:"“Agente” é substantivo; aqui o sentido é “nós”."},
+   "conversa sobre isso":{rep:"falamos sobre isso",kind:"style",src:"Apple Intelligence",why:"Mais natural depois de corrigir o sujeito."}},
+  rewrites:[["Clara","A gente terminou a primeira versão e amanhã conversa sobre isso."],["Concisa","Primeira versão pronta. Falamos amanhã."],["Profissional","Concluímos a primeira versão e podemos discuti-la amanhã."]]}
+};
+const KIND={spell:["Spelling","--spell"],gram:["Grammar","--gram"],style:["Style","--style"]};
+let cur="en",tab="fix",active=null,last=null;
+const field=$('#field'),card=$('#card'),stage=$('#stage');
+function render(){
+  const s=SAMPLES[cur];field.innerHTML="";
+  for(let i=0;i<s.parts.length;i++){
+    const p=s.parts[i],next=s.parts[i+1];
+    if(s.issues[p]&&!s.issues[p].done&&!s.issues[p].ignored&&next&&next.length===1){
+      const sp=document.createElement('span');sp.className='u '+s.issues[p].kind;sp.textContent=p;sp.dataset.k=p;
+      sp.onclick=e=>{e.stopPropagation();open(p)};field.append(sp);i++;
+    }else if(s.issues[p]&&next&&next.length===1){const sp=document.createElement('span');sp.textContent=s.issues[p].done?s.issues[p].rep:p;if(s.issues[p].justDone){sp.className='fixed';s.issues[p].justDone=false}field.append(sp);i++}
+    else field.append(p);
+  }
+  const open_=openIssues();const b=document.createElement('div');
+  const n={spell:0,gram:0,style:0};open_.forEach(k=>n[s.issues[k].kind]++);const t=open_.length||1;
+  b.className='badge'+(open_.length?'':' clear');b.style.setProperty('--a',n.spell/t*100+'%');b.style.setProperty('--b',(n.spell+n.gram)/t*100+'%');
+  b.innerHTML=open_.length?`<span>${open_.length}</span>`:'✓';b.title='Entrelinha';b.onclick=e=>{e.stopPropagation();open_.length?open(open_[0]):(tab='rewrite',open(null))};field.append(b);
+}
+const openIssues=()=>Object.keys(SAMPLES[cur].issues).filter(k=>!SAMPLES[cur].issues[k].done&&!SAMPLES[cur].issues[k].ignored);
+function poolFor(t){const s=SAMPLES[cur];return openIssues().filter(k=>t==='style'?s.issues[k].kind==='style':s.issues[k].kind!=='style')}
+function open(k){
+  const s=SAMPLES[cur];active=k;
+  if(k)tab=s.issues[k].kind==='style'?'style':'fix';
+  $$('.u').forEach(u=>u.classList.toggle('active',u.dataset.k===k));
+  const fix=poolFor('fix'),sty=poolFor('style');
+  let body="";
+  if(tab==='rewrite'){
+    body=`<div class="ch"><i class="dot" style="background:var(--rew)"></i><span class="kind" style="color:var(--rew)">Rewrite</span><span class="src">◆ Apple Intelligence</span><button class="x" data-a="close">×</button></div>`+
+      s.rewrites.map((r,i)=>`<div class="tone" data-r="${i}"><b>${r[0]}</b><p>${r[1]}</p></div>`).join('');
+  }else{
+    const pool=tab==='style'?sty:fix;if(!pool.includes(active))active=pool[0]||null;
+    if(active){const it=s.issues[active],[label,color]=KIND[it.kind],idx=pool.indexOf(active);
+      $$('.u').forEach(u=>u.classList.toggle('active',u.dataset.k===active));
+      body=`<div class="ch"><i class="dot" style="background:var(${color})"></i><span class="kind" style="color:var(${color})">${label}</span><span class="src">${it.src==='macOS'?' ':it.src==='Rule'?'≡ ':'◆ '}${it.src}</span><button class="x" data-a="close">×</button></div>
+      <div class="diff"><del>${active}</del><span class="arrow">→</span><ins>${it.rep}</ins></div><div class="why">${it.why}</div>
+      <div class="acts"><button class="btn primary" data-a="accept">Accept <kbd>⏎</kbd></button><button class="btn" data-a="ignore">Ignore <kbd>⌫</kbd></button>${it.kind==='spell'?'<button class="btn ghost" data-a="dict">Add to dictionary</button>':''}</div>`;
+      body+=`<span hidden id="cnt">${idx+1}/${pool.length}</span>`;
+    }else body=`<div class="ch"><span class="kind" style="color:var(--ok)">All clear</span><button class="x" data-a="close" style="margin-left:auto">×</button></div><div class="why">No ${tab==='style'?'style':'fix'} suggestions left.</div>`;
+  }
+  const c=$('#cnt');
+  body+=`<div class="cf"><div class="tabs"><button data-tab="fix" class="${tab==='fix'?'on':''}">Fix ${fix.length||''}</button><button data-tab="style" class="${tab==='style'?'on':''}">Style ${sty.length||''}</button><button data-tab="rewrite" class="${tab==='rewrite'?'on':''}">Rewrite</button></div>
+    ${tab!=='rewrite'&&active?`<span class="count"><button data-a="prev">‹</button>${(tab==='style'?sty:fix).indexOf(active)+1}/${(tab==='style'?sty:fix).length}<button data-a="next">›</button></span>`:''}</div>`;
+  card.innerHTML=body;card.hidden=false;place();
+}
+function place(){
+  const sr=stage.getBoundingClientRect();let anchor=active&&$(`.u[data-k="${CSS.escape(active)}"]`);
+  const r=(anchor||field).getBoundingClientRect();const w=Math.min(340,sr.width-24);card.style.width=w+'px';
+  let x=r.left-sr.left;x=Math.max(12,Math.min(x,sr.width-w-12));
+  const h=card.offsetHeight;let y=r.top-sr.top-h-10;if(y<30)y=r.bottom-sr.top+10;
+  card.style.left=x+'px';card.style.top=y+'px';
+}
+function hideCard(){card.hidden=true;active=null;$$('.u').forEach(u=>u.classList.remove('active'))}
+function toast(msg,undo){$('#toastMsg').textContent=msg;const t=$('#toast');t.classList.add('on');$('#undo').style.display=undo?'':'none';last=undo;clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)}
+card.onclick=e=>{
+  e.stopPropagation();const s=SAMPLES[cur];const a=e.target.closest('[data-a]')?.dataset.a,tb=e.target.closest('[data-tab]')?.dataset.tab,r=e.target.closest('[data-r]')?.dataset.r;
+  if(tb){tab=tb;active=null;open(null);return}
+  if(r!==undefined){const before=JSON.stringify(s.issues);Object.values(s.issues).forEach(i=>i.done=true);const txt=s.rewrites[r][1];s._parts=s.parts;s.parts=[txt];render();hideCard();toast('Rewrite applied',()=>{s.parts=s._parts;s.issues=JSON.parse(before);render()});return}
+  if(!a)return;
+  if(a==='close')return hideCard();
+  const pool=poolFor(tab==='style'?'style':'fix'),i=pool.indexOf(active);
+  if(a==='next'||a==='prev'){open(pool[(i+(a==='next'?1:-1)+pool.length)%pool.length]);return}
+  const k=active,it=s.issues[k];
+  if(a==='accept'){it.done=true;it.justDone=true;toast(`Changed “${k}” to “${it.rep}”`,()=>{it.done=false;render()})}
+  if(a==='ignore'){it.ignored=true;toast('Ignored for this sentence',()=>{it.ignored=false;render()})}
+  if(a==='dict'){it.ignored=true;toast(`“${k}” added to dictionary`,()=>{it.ignored=false;render()})}
+  render();const rest=poolFor(tab==='style'?'style':'fix');rest.length?open(rest[Math.min(i,rest.length-1)]):open(null);
+};
+$('#undo').onclick=()=>{last&&last();$('#toast').classList.remove('on')};
+stage.onclick=()=>hideCard();
+$$('#sample button').forEach(b=>b.onclick=e=>{e.stopPropagation();cur=b.dataset.x;$$('#sample button').forEach(x=>x.classList.toggle('on',x===b));hideCard();render()});
+document.addEventListener('keydown',e=>{if(card.hidden)return;if(e.key==='Enter')card.querySelector('[data-a="accept"]')?.click();if(e.key==='Backspace')card.querySelector('[data-a="ignore"]')?.click();if(e.key==='Escape')hideCard();if(e.key==='ArrowRight')card.querySelector('[data-a="next"]')?.click();if(e.key==='ArrowLeft')card.querySelector('[data-a="prev"]')?.click()});
+render();setTimeout(()=>open("I has"),50);
+
+// ---------- menu ----------
+$('#sw1').onclick=e=>{e.target.classList.toggle('on');const on=e.target.classList.contains('on');$('#mstatus').textContent=on?'Active in WhatsApp':'Paused';$('#mstatus').style.color=on?'':'var(--sub)'};
+
+// ---------- settings ----------
+const PAGES={
+general:`<h2>General</h2><p class="lead">How Entrelinha looks and behaves.</p>
+ <div class="group"><div class="row"><div class="t">Check while typing<small>Review after a short pause. Changes still need your click.</small></div><div class="ctl"><span class="sw on"></span></div></div>
+ <div class="row"><div class="t">Shortcut<small>Open the suggestion at the cursor</small></div><div class="ctl"><span class="sel">⌥ E</span></div></div>
+ <div class="row"><div class="t">Interface language</div><div class="ctl"><span class="sel">System (Português)</span></div></div>
+ <div class="row"><div class="t">Review language<small>Detected per paragraph; mixed PT/EN supported</small></div><div class="ctl"><span class="sel">Automatic</span></div></div>
+ <div class="row"><div class="t">English variant</div><div class="ctl"><span class="sel">American</span></div></div>
+ <div class="row"><div class="t">Launch at login</div><div class="ctl"><span class="sw"></span></div></div></div>`,
+appearance:`<h2>Appearance</h2><p class="lead">Changes apply to underlines, cards and this window right away.</p>
+ <div class="group"><div class="row"><div class="t">Appearance</div><div class="ctl"><div class="seg" id="ap"><button data-v="system">System</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div></div>
+ <div class="row" style="align-items:flex-start"><div class="t">Accent<small>Buttons, focus and highlights</small></div><div class="ctl"><div class="swatches" id="acc"></div></div></div>
+ <div class="row"><div class="t">Card material<small>Solid also follows “Reduce transparency”</small></div><div class="ctl"><div class="seg" id="mat"><button data-v="glass">Glass</button><button data-v="solid">Solid</button></div></div></div></div>
+ <div class="group"><div class="row"><div class="t">Underline colors<small>Spelling · Grammar · Style</small></div></div>
+ <div style="display:flex;gap:8px;padding:0 14px 12px;flex-wrap:wrap" id="pals"></div>
+ <div class="row"><div class="t">Vary line style by type<small>Solid, dashed, dotted: readable without color</small></div><div class="ctl"><span class="sw" id="shp"></span></div></div>
+ <div class="demo">I <span class="u gram">has</span> finished <span class="u spell">teh</span> draft and we can <span class="u style">discuss about</span> it.</div></div>`,
+engines:`<h2>Engines</h2><p class="lead">Spelling and rules always run on this Mac. Pick where AI suggestions come from.</p>
+ <div class="group" style="padding:2px 0"><div class="row"><div class="t">Spelling<small>macOS dictionary · PT-BR, EN</small></div><div class="ctl"><span class="tag local">On device</span></div></div>
+ <div class="row"><div class="t">Grammar rules<small>6 built-in PT/EN rules</small></div><div class="ctl"><span class="tag local">On device</span></div></div></div>
+ <div class="eng" data-e><div class="si" style="background:linear-gradient(135deg,#5e5ce6,#bf5af2);width:32px;height:32px;border-radius:9px">${I.ai}</div><div><b>Apple Intelligence</b> <span class="tag rec">Recommended</span><div class="why" style="margin:2px 0 0">Free, private, no download. 0.8 s warm on this Mac.</div></div><span class="tag local" style="margin-left:auto">On device</span><span class="radio" style="margin-left:10px"></span></div>
+ <div class="eng" data-e><div class="si" style="background:#1d1d1f;width:32px;height:32px;border-radius:9px">${I.chip}</div><div><b>Ollama / LM Studio</b><div class="why" style="margin:2px 0 0">Any local model at <code>localhost:11434</code>.</div></div><span class="tag local" style="margin-left:auto">On device</span><span class="radio" style="margin-left:10px"></span></div>
+ <div class="eng" data-e><div class="si" style="background:#3a3a3c;width:32px;height:32px;border-radius:9px">${I.term}</div><div><b>OpenCode</b><div class="why" style="margin:2px 0 0">Uses the model selected in OpenCode.</div></div><span class="tag remote" style="margin-left:auto">Depends on model</span><span class="radio" style="margin-left:10px"></span></div>
+ <div class="eng" data-e><div class="si" style="background:#0a84ff;width:32px;height:32px;border-radius:9px">${I.cloud}</div><div><b>Cloud provider</b><div class="why" style="margin:2px 0 0">OpenAI, Anthropic, OpenRouter, Groq. Key stored in Keychain.</div></div><span class="tag remote" style="margin-left:auto">Online</span><span class="radio" style="margin-left:10px"></span></div>
+ <div class="eng" data-e data-custom><div class="si" style="background:#ff9500;width:32px;height:32px;border-radius:9px">${I.server}</div><div><b>Custom endpoint</b><div class="why" style="margin:2px 0 0">Any model you run or host: vLLM, llama.cpp, a work gateway…</div></div><span class="tag" id="ctag" style="margin-left:auto;background:var(--hover);color:var(--sub)">Not tested</span><span class="radio" style="margin-left:10px"></span></div>
+ <div class="group custom" id="customForm"><div class="form">
+  <label>Name</label><input class="inp" value="My Qwen on the home server">
+  <label>Format</label><div class="seg" id="fmt" style="justify-self:start"><button class="on">OpenAI</button><button>Anthropic</button></div>
+  <label>Base URL</label><input class="inp mono" id="burl" value="http://192.168.0.20:8080/v1">
+  <label>API key</label><input class="inp mono" type="password" value="sk-local-demo" placeholder="Optional · saved in Keychain">
+  <label>Model</label><div style="display:flex;gap:6px"><select class="inp mono" id="mdl"><option>qwen3.5-4b-instruct-q4</option></select><button class="btn" id="fetch">Fetch</button></div>
+  <label>JSON output</label><span class="sel" id="json" style="justify-self:start">Auto-detect</span>
+  <label>Sends text to</label><span class="tag remote" id="dest" style="justify-self:start">192.168.0.20 · your network</span>
+  <label></label><div style="display:flex;gap:8px;align-items:center"><button class="btn primary" id="test">Test connection</button><span class="why" style="margin:0">Sends one synthetic sentence.</span></div>
+  <div id="res" hidden></div>
+ </div></div>
+ <div class="row" style="padding:6px 2px"><span class="why" style="margin:0">Entrelinha never switches to an online engine on its own.</span><span class="ctl"><button class="btn">Test engine</button></span></div>`,
+apps:`<h2>Apps & sites</h2><p class="lead">Turn review on or off per app or website.</p>
+ <div class="group">${[["WhatsApp","#25d366","W","Validated"],["Aside","#5e5ce6","A","Testing"],["ZapFast","#ff9500","Z","Testing"],["Slack","#4a154b","S","Off"],["Mail","#0a84ff","✉","On"]].map(a=>`<div class="row"><span class="chip" style="box-shadow:none;margin:0;padding:0"><span class="av" style="background:${a[1]};width:26px;height:26px;border-radius:7px;font-size:13px">${a[2]}</span></span><div class="t">${a[0]}<small>${a[3]}</small></div><div class="ctl"><span class="sw ${a[3]==='Off'?'':'on'}"></span></div></div>`).join('')}</div>
+ <div class="group"><div class="row"><div class="t">Blocked sites<small>Never read fields on these domains</small></div></div><div class="words"><span class="word">bank.example.com ×</span><span class="word">*.internal ×</span><span class="word">+ Add site</span></div></div>`,
+dict:`<h2>Dictionary</h2><p class="lead">Words Entrelinha should never flag. Ignored suggestions are stored as hashes, not text.</p>
+ <div class="group"><div class="words">${["Veho","Entrelinha","OpenCode","Kysely","Statsig","DMA","gql.tada","Expo","PR","rebase"].map(w=>`<span class="word">${w} ×</span>`).join('')}<span class="word" style="background:none;box-shadow:0 0 0 1px var(--line)">+ Add word</span></div></div>
+ <div class="group"><div class="row"><div class="t">Ignored suggestions<small>37 items · kept per sentence</small></div><div class="ctl"><button class="btn">Clear</button></div></div></div>`,
+privacy:`<h2>Privacy</h2><p class="lead">Where your text goes right now.</p>
+ <div class="flow"><span class="chip"><span class="av" style="background:#25d366">W</span>Focused field</span>→<span class="chip"><span class="av" style="background:linear-gradient(135deg,#5e5ce6,#bf5af2)">e</span>Entrelinha</span>→<span class="chip"><span class="av" style="background:#1d1d1f"></span>Apple Intelligence</span><span class="tag local" style="margin-left:auto">Never leaves this Mac</span></div>
+ <div class="group" style="margin-top:14px"><div class="row"><div class="t">Skip password and protected fields<small>Always on; can't be disabled</small></div><div class="ctl"><span class="sw on" style="opacity:.6"></span></div></div>
+ <div class="row"><div class="t">Store review history</div><div class="ctl"><span class="sw"></span></div></div>
+ <div class="row"><div class="t">Max text per review<small>Longer fields are skipped</small></div><div class="ctl"><span class="sel">4,000 characters</span></div></div>
+ <div class="row"><div class="t">Diagnostics<small>Counts and timings only, never text</small></div><div class="ctl"><span class="sw"></span></div></div></div>`,
+perm:`<h2>Permissions</h2><p class="lead">macOS controls these. Entrelinha can't change them for you.</p>
+ <div class="group"><div class="row"><div class="ico" style="background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)">✓</div><div class="t">Accessibility<small>Read the focused field, place underlines, apply changes</small></div><div class="ctl"><span class="tag local">Granted</span></div></div>
+ <div class="row"><div class="ico" style="background:var(--hover)">${I.ai}</div><div class="t">Apple Intelligence<small>Enabled in System Settings › Apple Intelligence & Siri</small></div><div class="ctl"><span class="tag local">Available</span></div></div></div>
+ <button class="btn">Open Privacy & Security…</button>`
+};
+PAGES.rules=`<h2>Grammar rules</h2><p class="lead">Instant and offline. Each rule ships with tests; switch off any that gets in your way.</p>
+ <div class="group">${[["PT","“A gente” + plural verb","A gente terminamos → terminou"],["PT","“agente” vs. “a gente”","agente conversa → a gente conversa"],["PT","Crase before masculine nouns","à pé → a pé"],["EN","“I has” / “he have”","I has → I have"],["EN","“its” vs. “it's”","its raining → it's raining"],["EN","“discuss about”","discuss about it → discuss it"]].map(r=>`<div class="row"><span class="lang">${r[0]}</span><div class="t">${r[1]}<small>${r[2]}</small></div><div class="ctl"><span class="sw on" data-rule></span></div></div>`).join('')}</div>`;
+let ENGINE='Apple Intelligence';
+const PRIVATE=['Apple Intelligence','Ollama / LM Studio'];
+function updateNodes(){
+  $('#v-ai').textContent=ENGINE;$('#v-look').textContent=`${T.accent} · ${T.palette}`;
+  const priv=PRIVATE.includes(ENGINE),h=$('#hpriv');
+  h.lastChild.textContent=priv?'Stays on this Mac':ENGINE==='Custom endpoint'?'Sent to your endpoint':'Sent online';h.classList.toggle('warn',!priv);
+}
+function page(p){$('#page').innerHTML=PAGES[p];$$('#settings [data-p]').forEach(n=>n.classList.toggle('on',n.dataset.p===p));
+ $$('#page .sw').forEach(s=>s.onclick=()=>{s.classList.toggle('on');if(s.hasAttribute('data-rule'))$('#v-rules').textContent=$$('#page [data-rule].on').length+' PT/EN rules'});
+ if(p==='engines')bindEngines();if(p==='appearance')bindAppearance();updateNodes()}
+// ---------- themes ----------
+const ACCENTS={Indigo:['#5e5ce6','#bf5af2'],Graphite:['#636366','#aeaeb2'],Ocean:['#0a84ff','#64d2ff'],Forest:['#248a3d','#30d158'],Rose:['#ff2d55','#ff9f0a']};
+const PALETTES={Default:null,'Colorblind-safe':['#d55e00','#0072b2','#cc79a7'],Monochrome:['currentColor','currentColor','currentColor']};
+const T={appearance:'system',accent:'Indigo',palette:'Default',material:'glass',shapes:false};
+function applyTheme(){
+  const dark=T.appearance==='dark'||(T.appearance==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  setTheme(dark?'dark':'light');
+  const [a,b]=ACCENTS[T.accent];app.style.setProperty('--brand',a);app.style.setProperty('--brand2',b);
+  const pal=PALETTES[T.palette]||[null,null,null];
+  ['--spell','--gram','--style'].forEach((v,i)=>app.style.setProperty(v,pal[i]||''));
+  app.classList.toggle('solid',T.material==='solid');app.classList.toggle('shapes',T.shapes||T.palette==='Monochrome');
+  if($('#v-look'))updateNodes();
+}
+function bindAppearance(){
+  const seg=(id,key)=>$$(`#${id} button`).forEach(b=>{b.classList.toggle('on',b.dataset.v===T[key]);b.onclick=()=>{T[key]=b.dataset.v;applyTheme();bindAppearance()}});
+  seg('ap','appearance');seg('mat','material');
+  $('#acc').innerHTML=Object.entries(ACCENTS).map(([n,[a,b]])=>`<button class="swatch ${n===T.accent?'on':''}" data-n="${n}"><i style="background:linear-gradient(135deg,${a},${b})"></i>${n}</button>`).join('');
+  $$('#acc .swatch').forEach(x=>x.onclick=()=>{T.accent=x.dataset.n;applyTheme();bindAppearance()});
+  $('#pals').innerHTML=Object.entries(PALETTES).map(([n,c])=>{const cs=c||['#ff3b30','#ff9500','#0a84ff'];return `<button class="pal ${n===T.palette?'on':''}" data-n="${n}"><b style="font-size:12px">${n}</b><div class="ln">${cs.map(x=>`<span style="background:${x==='currentColor'?'var(--text)':x}"></span>`).join('')}</div></button>`}).join('');
+  $$('#pals .pal').forEach(x=>x.onclick=()=>{T.palette=x.dataset.n;applyTheme();bindAppearance()});
+  const sh=$('#shp');sh.classList.toggle('on',T.shapes||T.palette==='Monochrome');sh.onclick=e=>{e.stopPropagation();T.shapes=!T.shapes;applyTheme();bindAppearance()};
+}
+$$('#theme button').forEach(b=>b.onclick=()=>{T.appearance=b.dataset.t;applyTheme()});
+// ---------- custom endpoint ----------
+function bindEngines(){
+  const sync=()=>{$$('#page .eng').forEach(x=>x.classList.toggle('on',x.querySelector('b').textContent===ENGINE));$('#customForm').classList.toggle('on',ENGINE==='Custom endpoint');updateNodes()};
+  $$('#page .eng').forEach(e=>e.onclick=()=>{ENGINE=e.querySelector('b').textContent;sync()});sync();
+  $$('#fmt button').forEach(b=>b.onclick=()=>{$$('#fmt button').forEach(x=>x.classList.toggle('on',x===b));
+    const anth=b.textContent==='Anthropic';$('#burl').value=anth?'https://gateway.example.com/anthropic/v1':'http://192.168.0.20:8080/v1';
+    $('#dest').textContent=anth?'gateway.example.com · online':'192.168.0.20 · your network'});
+  $('#fetch').onclick=()=>{$('#mdl').innerHTML=['qwen3.5-4b-instruct-q4','gemma-4-e4b-it','llama-4-scout-17b','mistral-small-3.2'].map(m=>`<option>${m}</option>`).join('');$('#fetch').textContent='4 found'};
+  $('#test').onclick=()=>{const r=$('#res'),ok=!/example\.com/.test($('#burl').value);r.hidden=false;r.className='result'+(ok?'':' bad');
+    r.textContent=ok?'✓ Connected · 412 ms · valid JSON (prompt + validation) · 2 suggestions on the test sentence':'✕ 401 Unauthorized from gateway.example.com. Check the API key.';
+    $('#json').textContent=ok?'Prompt + validation':'Unknown';const t=$('#ctag');t.textContent=ok?'Tested':'Failed';t.className='tag '+(ok?'local':'remote');t.style.cssText='margin-left:auto'};
+}
+$$('#settings [data-p]').forEach(n=>n.onclick=()=>page(n.dataset.p));page('engines');
+</script>
+</body>
+</html>

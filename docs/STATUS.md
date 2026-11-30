@@ -1,33 +1,36 @@
 # Entrelinha — status
 
-Atualizado: 2026-11-30 08:49 -03
+Atualizado: 2026-11-30 15:25 -03
 
 ## Trabalho atual
 
-- ENT-029 concluída: repositório Git criado e versão inicial enviada.
-- GitHub: [marcusviniciusf/entrelinha](https://github.com/marcusviniciusf/entrelinha), privado.
-- Branch `main` rastreia `origin/main`; commit inicial `0dafa84`.
+- Fase 0 do roadmap concluída: base open source pronta para receber as próximas fases.
+- Janela de Configurações redesenhada a partir da direção aprovada em `preview/modern.html`: cabeçalho com chips de estado, prévia de sublinhados, pipeline Onde → Motor → Privacidade → Visual, drawer por etapa e rodapé com Geral/Permissões.
+- 14 ícones de linha desenhados em AppKit a partir da mesma geometria SVG da prévia (`Sources/EntrelinhaApp/Icons.swift`).
+- Apps e sites agora tem liga/desliga por app, persistido em `review.disabledApps` e respeitado pelo `NativeReview`.
+- Aparência Sistema/Claro/Escuro persistida em `ui.appearance`.
+- Páginas de Ortografia, Regras e motores planejados existem apenas na prévia; o app não promete função inexistente.
 
 ## Código e ambiente
 
-- Versionados: README, AGENTS, PRD, design, Swift, prévia, evidências, pesquisa e tasks.
-- Ignorados: `work/` (builds, diagnósticos locais e saídas de testes), `.DS_Store` e arquivos locais de credenciais.
-- Serviço da prévia `http://127.0.0.1:8773/preview/`: não verificado nesta atualização.
-- Build/app em execução: não verificados nesta atualização.
-- Após o commit de status/backlog, o diretório local e `origin/main` ficam sincronizados.
+- `EntrelinhaCore` não importa AppKit e concentra contrato, parsing e validação.
+- `EntrelinhaApp` mantém Accessibility, painéis, menu, configurações e chamadas ao OpenCode.
+- Settings em AppKit puro, sem dependências externas; ícones são vetores desenhados em runtime.
+- Novo modo de evidência: `Entrelinha --render-settings <png> --page apps|engine|privacy|appearance|general|permissions [--dark|--light]`.
+- Artefato local: `work/Entrelinha.app` (ignorado pelo git).
 
 ## Validação
 
-- `rtk proxy git diff --cached --check` — passou.
-- `rtk proxy tasks check` — passou, 29 tarefas sem inconsistências.
-- `rtk proxy gh repo view marcusviniciusf/entrelinha` — confirmou repo privado e branch padrão `main`.
-- `rtk proxy git ls-remote --heads origin main` — confirmou o push inicial na branch remota `main`.
-- Busca por padrões comuns de tokens/chaves nos arquivos de texto fora de `work/` — nenhum resultado.
+- `swift build` — passou, sem avisos.
+- `swift test` — 17 testes, 0 falhas.
+- `./scripts/bundle.sh` — montou e assinou `work/Entrelinha.app`; `codesign --verify --strict` passou.
+- `--render-settings` gerou as seis páginas em claro e a página de apps em escuro.
+- App empacotado aberto de verdade e capturado por `screencapture -l`: título, semáforos, chips, pipeline, drawer e rodapé renderizam como no desenho.
+- Evidência em `docs/evidence/settings-apps-light.png`, `settings-apps-dark.png` e `settings-engine-light.png`.
+- Nada commitado nesta atualização.
 
 ## Próximo passo
 
-Retomar ENT-022: validar sugestões no campo sintético do Aside, em primeiro plano. O teste foi adiado pelo usuário; não há aceite ponta a ponta ainda. WhatsApp e ZapFast também aguardam validação individual.
-
-## Contexto do produto
-
-Assistente pessoal PT/EN no campo real. OpenCode é a conexão inicial; o provedor selecionado pode receber o texto. Modelos locais, API keys diretas e release pública são evoluções futuras. Ver [PRD](../PRD.md), [DESIGN](../DESIGN.md), [ENT-022](research/ENT-022-inline-review.md) e backlog.
+- Fase 1 do roadmap: anchors `prefix`/`original`/`suffix`, rebase de offsets, ignore list persistente, dicionário pessoal, enums e `RuleEngine` PT/EN.
+- Fazer o primeiro push e confirmar o workflow de CI verde no GitHub.
+- O aceite no campo real (ENT-022, WhatsApp e ZapFast) continua pendente e é independente da Fase 0.
