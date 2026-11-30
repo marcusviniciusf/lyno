@@ -41,7 +41,7 @@ Grant Accessibility to `work/Entrelinha.app` in System Settings → Privacy & Se
 
 ## Project layout
 
-- `Sources/EntrelinhaCore`: review contract, response parsing, validation. No AppKit, fully unit tested.
+- `Sources/EntrelinhaCore`: review contract, anchors, suggestion store, ignore list, personal dictionary, PT/EN rules, response parsing and validation. No AppKit, fully unit tested.
 - `Sources/EntrelinhaApp`: Accessibility integration, overlay, suggestion card, settings, menu bar, OpenCode adapter.
 - `Tests/EntrelinhaCoreTests`: contract tests over JSON transport and validation.
 - `scripts/`: icon generation and app bundling.

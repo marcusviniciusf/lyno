@@ -103,6 +103,8 @@ Done when: fresh clone builds and tests pass with only Xcode tools; CI green.
 
 ### Phase 1 — Correct suggestion contract (F1, F4, F5)
 
+Status: core done (2026-11-30). 61 tests pass. `ReviewResponse.resolve` uses `prefix`/`original`/`suffix` anchors and rejects ambiguous repeats; `SuggestionStore` rebases after accept and local edits; `IgnoreList` persists sentence + original hashes; `PersonalDictionary` and `RuleEngine` (6 PT/EN rules) are in Core; categories are enums and the OpenCode prompt asks for anchors. The app underlines and applies by resolved range and keeps ignores across edits. Still open: accepting still triggers a full re-review (F5), the store is not wired into the accept flow, and the dictionary has no UI.
+
 1. Anchor-based matching: LLM returns `prefix`/`original`/`suffix`; Core resolves to a range, handles repeats, rejects ambiguous anchors.
 2. Offset rebasing: after an accept or local edit, shift remaining suggestions instead of re-reviewing.
 3. Ignore list keyed by `hash(sentence) + original`, kept across edits; persisted in `UserDefaults` without storing text.

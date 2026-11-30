@@ -16,7 +16,7 @@ final class ReviewCoreTests: XCTestCase {
     private func issue(
         _ original: String,
         _ replacement: String,
-        category: String = "correction"
+        category: ReviewCategory = .correction
     ) -> ReviewIssue {
         ReviewIssue(original: original, replacement: replacement, category: category, explanation: "Test.")
     }
@@ -80,8 +80,8 @@ final class ReviewCoreTests: XCTestCase {
         XCTAssertTrue(response.issues.isEmpty)
     }
 
-    // Known F1 limitation: repeated originals are dropped until Phase 1 anchors land.
-    func testDropsRepeatedOriginal() {
+    // Ambiguous repeats without anchors stay dropped; anchors resolve them (ContractTests).
+    func testDropsAmbiguousRepeatedOriginalWithoutAnchors() {
         let text = "I has a dog and I has a cat."
         let response = ReviewResponse(issues: [issue("has", "have")], rewrites: []).validated(for: text)
 
@@ -104,14 +104,14 @@ final class ReviewCoreTests: XCTestCase {
     }
 
     func testDropsUnknownCategory() {
-        let response = ReviewResponse(issues: [issue("cat", "dog", category: "style")], rewrites: [])
+        let response = ReviewResponse(issues: [ReviewIssue(original: "cat", replacement: "dog", category: .unsupported, explanation: "Test.")], rewrites: [])
             .validated(for: "The cat sat.")
 
         XCTAssertTrue(response.issues.isEmpty)
     }
 
     func testKeepsImprovementCategory() {
-        let response = ReviewResponse(issues: [issue("discuss about", "discuss", category: "improvement")], rewrites: [])
+        let response = ReviewResponse(issues: [issue("discuss about", "discuss", category: .improvement)], rewrites: [])
             .validated(for: "We can discuss about it.")
 
         XCTAssertEqual(response.issues.count, 1)

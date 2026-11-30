@@ -75,13 +75,14 @@ final class NativeReview: NSObject {
     private var revision = UUID()
     private var client: OpenCodeReview?
     private var response: ReviewResponse?
+    private var resolved: [ResolvedSuggestion] = []
+    private var ignoreList = IgnoreList(keys: UserDefaults.standard.stringArray(forKey: "review.ignoredKeys") ?? [])
     private var underlineWindows: [NSPanel] = []
     private var badge: PassivePanel?
     private var badgeButton: NSButton?
     private var suggestions: NSPanel?
     private(set) var state = "paused"
     private var undoEntry: (AXUIElement, pid_t, String, String, NSRange, String)?
-    private var ignored = Set<String>()
     private var currentIssue: ReviewIssue?
     private var popoverTab = "correction"
 
@@ -110,7 +111,7 @@ final class NativeReview: NSObject {
         if state != value { state = value; NotificationCenter.default.post(name: .reviewStateChanged, object: nil) }
     }
     private func invalidate() {
-        revision = UUID(); client?.cancel(); client = nil; response = nil; ignored.removeAll()
+        revision = UUID(); client?.cancel(); client = nil; response = nil; resolved = []
         currentIssue = nil
         underlineWindows.forEach { $0.orderOut(nil) }; underlineWindows.removeAll()
         badge?.orderOut(nil); suggestions?.orderOut(nil)
@@ -151,7 +152,7 @@ final class NativeReview: NSObject {
             stableSince = Date(); attempted = ""; setState("waiting")
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        if let result = response { renderUnderlines(result); return }
+        if response != nil { renderUnderlines(); return }
         if client != nil { showBadge(title: "…"); return }
         if attempted == text { showBadge(title: state == "error" ? "!" : "e"); return }
         guard Date().timeIntervalSince(stableSince) > 1.2 else { return }
@@ -171,7 +172,11 @@ final class NativeReview: NSObject {
                 guard self.enabled, self.revision == version, self.text == original else { return }
                 self.client = nil
                 switch result {
-                case .success(let response): self.response = response; self.setState("ready"); self.renderUnderlines(response)
+                case .success(let response):
+                    self.response = response
+                    self.resolved = response.resolve(in: original)
+                    self.setState("ready")
+                    self.renderUnderlines()
                 case .failure: self.setState("error"); self.showBadge(title: "!")
                 }
             }
@@ -208,14 +213,26 @@ final class NativeReview: NSObject {
         badge?.setFrame(NSRect(x: rect.maxX - 34, y: rect.minY - 26, width: 34, height: 24), display: true)
         badge?.orderFrontRegardless()
     }
-    private func renderUnderlines(_ result: ReviewResponse) {
+    private func visibleSuggestions() -> [ResolvedSuggestion] {
+        resolved.filter { !ignoreList.contains($0, in: text) }
+    }
+    private func visibleResponse() -> ReviewResponse? {
+        guard let response else { return nil }
+        return ReviewResponse(issues: visibleSuggestions().map(\.issue), rewrites: response.rewrites)
+    }
+    private func range(for issue: ReviewIssue) -> NSRange? {
+        if let hit = resolved.first(where: { $0.issue == issue }) { return hit.range }
+        let fallback = (text as NSString).range(of: issue.original)
+        return fallback.location == NSNotFound ? nil : fallback
+    }
+    private func renderUnderlines() {
         underlineWindows.forEach { $0.orderOut(nil) }; underlineWindows.removeAll()
-        let issues = result.issues.filter { !ignored.contains($0.original) }
-        showBadge(title: issues.isEmpty ? "e" : "\(issues.count)")
+        let suggestions = visibleSuggestions()
+        showBadge(title: suggestions.isEmpty ? "e" : "\(suggestions.count)")
         guard let clipping = fieldRect() else { return }
-        for issue in issues {
-            let range = (text as NSString).range(of: issue.original)
-            guard range.location != NSNotFound else { continue }
+        for suggestion in suggestions {
+            let issue = suggestion.issue
+            let range = suggestion.range
             // Map composed characters independently to avoid drawing across line wraps.
             var cursor = range.location, lines: [CGRect] = []
             while cursor < NSMaxRange(range), cursor - range.location < 160 {
@@ -232,7 +249,7 @@ final class NativeReview: NSObject {
                 let panel = PassivePanel(contentRect: NSRect(x: clipped.minX, y: clipped.minY - 3, width: max(6, clipped.width), height: 7), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 panel.level = .floating; panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.hidesOnDeactivate = false
                 let button = UnderlineButton(title: "", target: self, action: #selector(selectUnderline(_:)))
-                button.isBordered = false; button.tint = issue.category == "improvement" ? .systemOrange : .systemRed
+                button.isBordered = false; button.tint = issue.category == .improvement ? .systemOrange : .systemRed
                 button.issue = issue
                 button.setAccessibilityLabel(issue.original + ": " + issue.explanation)
                 panel.contentView = button; panel.orderFrontRegardless(); underlineWindows.append(panel)
@@ -244,17 +261,17 @@ final class NativeReview: NSObject {
 
     @objc private func selectUnderline(_ sender: UnderlineButton) {
         guard let issue = sender.issue else { return }
-        currentIssue = issue; popoverTab = issue.category
+        currentIssue = issue; popoverTab = issue.category.rawValue
         showPopover(issue: issue)
     }
 
     // Contextual popover anchored to the highlighted range, per the approved preview direction.
     private func showPopover(issue: ReviewIssue?) {
         guard field != nil else { return }
-        if let issue { currentIssue = issue; popoverTab = issue.category }
+        if let issue { currentIssue = issue; popoverTab = issue.category.rawValue }
         if let old = suggestions { old.orderOut(nil) }
         let width: CGFloat = 420
-        let (card, measured, selected) = makeCard(result: response, tab: popoverTab, current: currentIssue, undoAvailable: undoEntry != nil)
+        let (card, measured, selected) = makeCard(result: visibleResponse(), tab: popoverTab, current: currentIssue, undoAvailable: undoEntry != nil)
         currentIssue = selected
 
         let panel = PopoverPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: 140), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -303,9 +320,9 @@ final class NativeReview: NSObject {
             b.bezelStyle = .rounded; b.controlSize = .small
             return b
         }
-        let issues = (result?.issues ?? []).filter { !ignored.contains($0.original) }
-        let corrections = issues.filter { $0.category == "correction" }
-        let improvements = issues.filter { $0.category == "improvement" }
+        let issues = result?.issues ?? []
+        let corrections = issues.filter { $0.category == .correction }
+        let improvements = issues.filter { $0.category == .improvement }
         let rewrites = result?.rewrites ?? []
         var chosen = current
 
@@ -340,8 +357,8 @@ final class NativeReview: NSObject {
             let selected = current.flatMap { item in pool.first(where: { $0.original == item.original && $0.replacement == item.replacement }) } ?? pool.first
             chosen = selected
             if let issue = selected {
-                let tint = issue.category == "improvement" ? PopoverCard.improvement : PopoverCard.correction
-                add(label(issue.category == "improvement" ? L.t("MELHORIA", "IMPROVEMENT") : L.t("CORREÇÃO", "CORRECTION"), size: 10, weight: .semibold, color: tint))
+                let tint = issue.category == .improvement ? PopoverCard.improvement : PopoverCard.correction
+                add(label(issue.category == .improvement ? L.t("MELHORIA", "IMPROVEMENT") : L.t("CORREÇÃO", "CORRECTION"), size: 10, weight: .semibold, color: tint))
                 let pair = NSMutableAttributedString()
                 pair.append(NSAttributedString(string: issue.original, attributes: [
                     .font: NSFont.systemFont(ofSize: 15),
@@ -371,8 +388,12 @@ final class NativeReview: NSObject {
                 accept.heightAnchor.constraint(equalToConstant: 22).isActive = true
                 let ignore = button(L.t("Ignorar", "Ignore")) { [weak self] in
                     guard let self else { return }
-                    self.ignored.insert(issue.original); self.currentIssue = nil
-                    if let current = self.response { self.renderUnderlines(current) }
+                    if let suggestion = self.resolved.first(where: { $0.issue == issue }) {
+                        self.ignoreList.add(suggestion, in: self.text)
+                        UserDefaults.standard.set(self.ignoreList.storage, forKey: "review.ignoredKeys")
+                    }
+                    self.currentIssue = nil
+                    self.renderUnderlines()
                     self.showPopover(issue: nil)
                 }
                 actions.addArrangedSubview(accept); actions.addArrangedSubview(ignore)
@@ -429,9 +450,9 @@ final class NativeReview: NSObject {
     // Deterministic render used to capture visual evidence without touching a real editor.
     func renderSample(to path: String, tab: String = "correction") {
         let sample = ReviewResponse(issues: [
-            ReviewIssue(original: "I has finished", replacement: "I have finished", category: "correction", explanation: L.t("O verbo deve concordar com o sujeito.", "The verb must agree with the subject.")),
-            ReviewIssue(original: "discuss about", replacement: "discuss", category: "improvement", explanation: L.t("“Discuss” já inclui a ideia de “about”.", "“Discuss” already includes the idea of “about”.")),
-            ReviewIssue(original: "very good", replacement: "effective", category: "improvement", explanation: L.t("Mais direto para o contexto.", "More direct for this context."))
+            ReviewIssue(original: "I has finished", replacement: "I have finished", category: .correction, explanation: L.t("O verbo deve concordar com o sujeito.", "The verb must agree with the subject.")),
+            ReviewIssue(original: "discuss about", replacement: "discuss", category: .improvement, explanation: L.t("“Discuss” já inclui a ideia de “about”.", "“Discuss” already includes the idea of “about”.")),
+            ReviewIssue(original: "very good", replacement: "effective", category: .improvement, explanation: L.t("Mais direto para o contexto.", "More direct for this context."))
         ], rewrites: [
             RewriteOption(tone: L.t("Clara", "Clear"), text: "I have finished the first version. We can discuss the next steps tomorrow."),
             RewriteOption(tone: L.t("Concisa", "Concise"), text: "First version done; let's discuss next steps tomorrow."),
@@ -452,8 +473,7 @@ final class NativeReview: NSObject {
         showPopover(issue: pool[next])
     }
     private func anchorRect(for issue: ReviewIssue) -> CGRect? {
-        let range = (text as NSString).range(of: issue.original)
-        guard range.location != NSNotFound else { return fieldRect() }
+        guard let range = range(for: issue) else { return fieldRect() }
         if let rect = bounds(range) { return rect }
         return bounds(NSRange(location: range.location, length: min(1, range.length))) ?? fieldRect()
     }
@@ -470,8 +490,7 @@ final class NativeReview: NSObject {
         panel.setFrameOrigin(NSPoint(x: x, y: y))
     }
     private func applyIssue(_ issue: ReviewIssue) {
-        let range = (text as NSString).range(of: issue.original)
-        guard range.location != NSNotFound else { return }
+        guard let range = range(for: issue) else { return }
         replace(range, with: issue.replacement)
     }
     private func applyRewrite(_ rewrite: RewriteOption) { replace(NSRange(location: 0, length: (text as NSString).length), with: rewrite.text) }

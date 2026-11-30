@@ -1,36 +1,34 @@
 # Entrelinha — status
 
-Atualizado: 2026-11-30 15:25 -03
+Atualizado: 2026-11-30 19:40 -03
 
 ## Trabalho atual
 
-- Fase 0 do roadmap concluída: base open source pronta para receber as próximas fases.
-- Janela de Configurações redesenhada a partir da direção aprovada em `preview/modern.html`: cabeçalho com chips de estado, prévia de sublinhados, pipeline Onde → Motor → Privacidade → Visual, drawer por etapa e rodapé com Geral/Permissões.
-- 14 ícones de linha desenhados em AppKit a partir da mesma geometria SVG da prévia (`Sources/EntrelinhaApp/Icons.swift`).
-- Apps e sites agora tem liga/desliga por app, persistido em `review.disabledApps` e respeitado pelo `NativeReview`.
-- Aparência Sistema/Claro/Escuro persistida em `ui.appearance`.
-- Páginas de Ortografia, Regras e motores planejados existem apenas na prévia; o app não promete função inexistente.
+- Dois commits criados: `a677c1e chore: move to SwiftPM with CI, license, and native settings window` e `e51ace5 docs: record the settings design, evidence, and preview`.
+- Fase 0 concluída: pacote SwiftPM, `LICENSE` MIT, `scripts/bundle.sh`, CI e testes de contrato.
+- Janela de Configurações redesenhada a partir de `preview/modern.html`: cabeçalho com chips, prévia de sublinhados, pipeline Onde → Motor → Privacidade → Visual, drawer por etapa e 14 ícones desenhados em AppKit.
+- Fase 1 (core) concluída: anchors `prefix`/`original`/`suffix`, `SuggestionStore` com rebase, `IgnoreList` por hash de sentença, `PersonalDictionary`, categorias em enum e `RuleEngine` com 6 regras PT/EN.
+- OpenCode agora recebe instrução para devolver `prefix` e `suffix`; o app usa o range resolvido para sublinhar e aplicar e mantém ignores entre edições.
 
 ## Código e ambiente
 
-- `EntrelinhaCore` não importa AppKit e concentra contrato, parsing e validação.
+- `EntrelinhaCore` não importa AppKit: contrato, resolução, store, ignore list, dicionário, regras, parsing e validação.
 - `EntrelinhaApp` mantém Accessibility, painéis, menu, configurações e chamadas ao OpenCode.
-- Settings em AppKit puro, sem dependências externas; ícones são vetores desenhados em runtime.
-- Novo modo de evidência: `Entrelinha --render-settings <png> --page apps|engine|privacy|appearance|general|permissions [--dark|--light]`.
+- Aparência Sistema/Claro/Escuro em `ui.appearance`; apps ligados/desligados em `review.disabledApps`; ignores em `review.ignoredKeys` (somente hashes).
 - Artefato local: `work/Entrelinha.app` (ignorado pelo git).
 
 ## Validação
 
 - `swift build` — passou, sem avisos.
-- `swift test` — 17 testes, 0 falhas.
+- `swift test` — 61 testes, 0 falhas.
 - `./scripts/bundle.sh` — montou e assinou `work/Entrelinha.app`; `codesign --verify --strict` passou.
-- `--render-settings` gerou as seis páginas em claro e a página de apps em escuro.
-- App empacotado aberto de verdade e capturado por `screencapture -l`: título, semáforos, chips, pipeline, drawer e rodapé renderizam como no desenho.
-- Evidência em `docs/evidence/settings-apps-light.png`, `settings-apps-dark.png` e `settings-engine-light.png`.
-- Nada commitado nesta atualização.
+- `--render-popover` e `--render-settings` geraram PNGs a partir do bundle.
+- App empacotado aberto e capturado por `screencapture -l` na rodada anterior; sem mudança visual desde então.
+- Evidência de Settings em `docs/evidence/settings-*.png`.
+- Fase 1 ainda não foi commitada.
 
 ## Próximo passo
 
-- Fase 1 do roadmap: anchors `prefix`/`original`/`suffix`, rebase de offsets, ignore list persistente, dicionário pessoal, enums e `RuleEngine` PT/EN.
-- Fazer o primeiro push e confirmar o workflow de CI verde no GitHub.
-- O aceite no campo real (ENT-022, WhatsApp e ZapFast) continua pendente e é independente da Fase 0.
+- Ligar `SuggestionStore` ao fluxo de aceitar no app para eliminar a re-revisão (F5) e expor o dicionário pessoal na interface.
+- Rodar o primeiro push e confirmar o workflow de CI verde no GitHub.
+- O aceite no campo real (ENT-022, WhatsApp e ZapFast) continua pendente.
