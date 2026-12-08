@@ -110,7 +110,7 @@ final class ReviewCoreTests: XCTestCase {
         XCTAssertTrue(response.issues.isEmpty)
     }
 
-    func testKeepsImprovementCategory() {
+    func testDecodesLegacyImprovementCategory() {
         let response = ReviewResponse(issues: [issue("discuss about", "discuss", category: .improvement)], rewrites: [])
             .validated(for: "We can discuss about it.")
 

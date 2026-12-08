@@ -1,15 +1,13 @@
 import AppKit
 import EntrelinhaCore
 
+// Settings window: source list on the left, grouped form rows on the right ("Quiet assistance" handoff).
 final class SettingsController: NSObject {
     let window: NSWindow
-    private var content: NSView?
-    private var drawerHost: NSView?
-    private var nodes: [String: NodeButton] = [:]
-    private var footerChips: [String: NSButton] = [:]
-    private var accessChip: NSButton?
-    private var privacyChip: NSButton?
-    private var reviewSwitch: Toggle?
+    private var sidebarItems: [SidebarItem] = []
+    private var detail: Flipped?
+    private var page = "overview"
+    private var reviewSwitch: NSSwitch?
     private let executable = NSTextField()
     private let model = NSComboBox()
     private let language = NSPopUpButton()
@@ -21,39 +19,71 @@ final class SettingsController: NSObject {
     private var modelCount = 0
     private var suggestedModel: String?
     private let suggestButton = NSButton()
-    private var page = "apps"
+    private let wordField = NSTextField()
+    private let preset = NSPopUpButton()
+    private let baseURLField = NSTextField()
+    private let remoteModelField = NSTextField()
+    private let apiKeyField = NSSecureTextField()
+    private let checkEngineButton = NSButton()
+    private var engineCheckState = "idle"
+    private var engineCheckDetail = ""
 
-    private static let apps: [(id: String, name: String, note: String, color: NSColor)] = [
-        ("at.studio.AsideBrowser", "Aside", "Under validation", Brand.indigo),
-        ("net.whatsapp.WhatsApp", "WhatsApp", "Under validation", Brand.green),
-        ("me.paolino.fastsapp", "ZapFast", "Under validation", Brand.orange)
+    private static let pages: [(key: String, pt: String, en: String, symbol: String)] = [
+        ("overview", "Visão geral", "Overview", "house"),
+        ("apps", "Apps", "Apps", "square.grid.2x2"),
+        ("engine", "Motor", "Engine", "cpu"),
+        ("rules", "Regras", "Rules", "checklist"),
+        ("dictionary", "Dicionário", "Dictionary", "book"),
+        ("permissions", "Permissões", "Permissions", "accessibility"),
+        ("privacy", "Privacidade", "Privacy", "hand.raised")
     ]
+    private static let rules: [(id: String, lang: String, title: String, example: String)] = [
+        ("pt.a-gente.verb", "PT", "“A gente” + plural verb", "A gente terminamos → terminou"),
+        ("pt.agente.two-words", "PT", "“agente” vs. “a gente”", "agente conversa → a gente conversa"),
+        ("pt.crase", "PT", "Crase before masculine nouns", "à pé → a pé"),
+        ("en.subject-verb", "EN", "“I has” / “he have”", "I has → I have"),
+        ("en.its", "EN", "“its” vs. “it's”", "its raining → it's raining"),
+        ("en.discuss-about", "EN", "“discuss about”", "discuss about it → discuss it")
+    ]
+
+    private static func appURL(_ bundle: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)
+    }
+    private var visibleApps: [String] { NativeReview.shared.appList.visible { Self.appURL($0) != nil } }
 
     override init() {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 650),
-                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
         super.init()
         window.isReleasedWhenClosed = false
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.isMovableByWindowBackground = true
+        window.contentMinSize = NSSize(width: 720, height: 560)
         window.center()
 
         executable.stringValue = UserDefaults.standard.string(forKey: "opencode.executable") ?? OpenCodeLocator.defaultPath()
         executable.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
-        executable.isEditable = true
-        executable.isSelectable = true
-        executable.isBezeled = true
         executable.bezelStyle = .roundedBezel
-        executable.drawsBackground = true
-        executable.backgroundColor = .textBackgroundColor
-        executable.textColor = .labelColor
+        executable.lineBreakMode = .byTruncatingMiddle
+        executable.setAccessibilityLabel(L.t("Executável OpenCode", "OpenCode executable"))
         model.isEditable = true; model.completes = true; model.numberOfVisibleItems = 9
         model.stringValue = UserDefaults.standard.string(forKey: "opencode.model") ?? "opencode-go/glm-5.3-flash"
         model.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
-        feedback.font = .systemFont(ofSize: 11.5)
+        model.setAccessibilityLabel(L.t("Modelo", "Model"))
+        feedback.font = .systemFont(ofSize: 12)
         feedback.textColor = .secondaryLabelColor
+        baseURLField.stringValue = UserDefaults.standard.string(forKey: "openai.baseURL") ?? "https://api.openai.com/v1"
+        baseURLField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        baseURLField.bezelStyle = .roundedBezel
+        baseURLField.setAccessibilityLabel(L.t("URL base", "Base URL"))
+        remoteModelField.stringValue = UserDefaults.standard.string(forKey: "openai.model") ?? "gpt-4o-mini"
+        remoteModelField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        remoteModelField.bezelStyle = .roundedBezel
+        remoteModelField.setAccessibilityLabel(L.t("Modelo", "Model"))
+        apiKeyField.placeholderString = "sk-…"
+        apiKeyField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        apiKeyField.setAccessibilityLabel(L.t("Chave de API", "API key"))
 
         NotificationCenter.default.addObserver(self, selector: #selector(localize), name: .interfaceLanguageChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(accessChanged), name: .accessibilityChanged, object: nil)
@@ -61,664 +91,724 @@ final class SettingsController: NSObject {
         build()
     }
 
-    // MARK: - Construction
+    // MARK: - Shell
 
     private func build() {
-        page = nodes.isEmpty ? "apps" : page
-        window.title = L.t("Entrelinha — Configurações", "Entrelinha — Settings")
-        let root = FlippedBackground()
-        root.wantsLayer = true
-        content = root
+        window.title = L.t("Entrelinha — Ajustes", "Entrelinha — Settings")
+        let root = FilledView(fill: SettingsStyle.canvas)
         window.contentView = root
-        nodes.removeAll(); footerChips.removeAll()
 
-        let header = buildHeader()
-        let live = buildLivePreview()
-        let pipeline = buildPipeline()
-        let drawer = Card()
-        drawer.radius = 14
-        drawer.fill = .textBackgroundColor
-        let host = Flipped()
-        drawer.addSubview(host)
-        host.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            host.leadingAnchor.constraint(equalTo: drawer.leadingAnchor, constant: 18),
-            host.trailingAnchor.constraint(equalTo: drawer.trailingAnchor, constant: -18),
-            host.topAnchor.constraint(equalTo: drawer.topAnchor, constant: 14),
-            host.bottomAnchor.constraint(equalTo: drawer.bottomAnchor, constant: -14)
-        ])
-        drawerHost = host
-        let footer = buildFooter()
+        let sidebar = FilledView(fill: SettingsStyle.sidebar, edge: SettingsStyle.edge)
+        sidebar.edges = .maxX
+        let name = NSTextField(labelWithString: "Entrelinha")
+        name.font = .systemFont(ofSize: 20, weight: .semibold)
+        let subtitle = NSTextField(labelWithString: L.t("Ajustes", "Settings"))
+        subtitle.font = .systemFont(ofSize: 12); subtitle.textColor = .secondaryLabelColor
+        let brand = NSStackView(views: [name, subtitle])
+        brand.orientation = .vertical; brand.alignment = .leading; brand.spacing = 2
+        sidebarItems = Self.pages.map { entry in
+            let item = SidebarItem(key: entry.key, title: L.t(entry.pt, entry.en), symbol: entry.symbol)
+            item.onClick = { [weak self] in self?.select(entry.key) }
+            return item
+        }
+        let list = NSStackView(views: sidebarItems)
+        list.orientation = .vertical; list.alignment = .width; list.spacing = 4
+        let footerIcon = ReviewStyle.symbol("text.badge.checkmark", size: 12, color: .secondaryLabelColor)
+        let footerText = NSTextField(labelWithString: L.t("Código aberto · MIT · v0.1.0", "Open source · MIT · v0.1.0"))
+        footerText.font = .systemFont(ofSize: 11); footerText.textColor = .secondaryLabelColor
+        let footer = NSStackView(views: [footerIcon, footerText])
+        footer.orientation = .horizontal; footer.spacing = 6
+        let separator = NSBox(); separator.boxType = .separator
 
-        for view in [header, live, pipeline, drawer, footer] as [NSView] {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false; scroll.hasVerticalScroller = true; scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        let document = Flipped()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        detail = document
+
+        for view in [sidebar, brand, list, separator, footer, scroll] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(view)
         }
         NSLayoutConstraint.activate([
-            header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 86),
-            header.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
-            header.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            header.heightAnchor.constraint(equalToConstant: 30),
+            sidebar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            sidebar.topAnchor.constraint(equalTo: root.topAnchor),
+            sidebar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            sidebar.widthAnchor.constraint(equalToConstant: SettingsStyle.sidebarWidth),
 
-            live.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
-            live.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
-            live.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 10),
-            live.heightAnchor.constraint(equalToConstant: 64),
+            brand.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 18),
+            brand.topAnchor.constraint(equalTo: root.topAnchor, constant: 56),
+            list.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 10),
+            list.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -10),
+            list.topAnchor.constraint(equalTo: brand.bottomAnchor, constant: 20),
+            separator.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 16),
+            separator.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: -16),
+            separator.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -12),
+            footer.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 18),
+            footer.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
 
-            pipeline.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
-            pipeline.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
-            pipeline.topAnchor.constraint(equalTo: live.bottomAnchor, constant: 8),
-            pipeline.heightAnchor.constraint(equalToConstant: 108),
-
-            drawer.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
-            drawer.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
-            drawer.topAnchor.constraint(equalTo: pipeline.bottomAnchor, constant: 2),
-            drawer.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -10),
-
-            footer.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
-            footer.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
-            footer.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
-            footer.heightAnchor.constraint(equalToConstant: 26)
+            scroll.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: root.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor)
         ])
-        updateChips()
-        updateNodes()
-        updateReview()
         select(page)
     }
 
-    private func buildHeader() -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 8
-
-        let logo = LogoView()
-        logo.translatesAutoresizingMaskIntoConstraints = false
-        logo.widthAnchor.constraint(equalToConstant: 24).isActive = true
-        logo.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        let name = NSTextField(labelWithString: "Entrelinha")
-        name.font = .systemFont(ofSize: 13, weight: .semibold)
-        row.addArrangedSubview(logo)
-        row.addArrangedSubview(name)
-
-        let access = chip("", icon: .a11y, tone: .neutral)
-        access.target = self; access.action = #selector(openPermissionsPage)
-        accessChip = access
-        let privacy = chip("", icon: .lock, tone: .neutral)
-        privacy.target = self; privacy.action = #selector(openPrivacyPage)
-        privacyChip = privacy
-        row.addArrangedSubview(access)
-        row.addArrangedSubview(privacy)
-        row.setCustomSpacing(14, after: name)
-
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        row.addArrangedSubview(spacer)
-
-        let label = NSTextField(labelWithString: L.t("Revisar ao digitar", "Check while typing"))
-        label.font = .systemFont(ofSize: 11.5)
-        label.textColor = .secondaryLabelColor
-        row.addArrangedSubview(label)
-
-        let toggle = Toggle(on: NativeReview.shared.isEnabled)
-        toggle.onToggle = { [weak self] value in
-            NativeReview.shared.setEnabled(value)
-            self?.updateReview()
-        }
-        toggle.setAccessibilityLabel(L.t("Revisar ao digitar", "Check while typing"))
-        reviewSwitch = toggle
-        row.addArrangedSubview(toggle)
-        return row
-    }
-
-    private func buildLivePreview() -> NSView {
-        let card = Card()
-        card.radius = 14
-        card.fill = .windowBackgroundColor
-        let caption = NSTextField(labelWithString: L.t("PRÉVIA", "PREVIEW"))
-        caption.font = .systemFont(ofSize: 9.5, weight: .semibold)
-        caption.textColor = .tertiaryLabelColor
-        let text = NSTextField(wrappingLabelWithString: "")
-        text.attributedStringValue = sample()
-        text.isEditable = false
-        text.isSelectable = false
-        text.translatesAutoresizingMaskIntoConstraints = false
-        caption.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(caption)
-        card.addSubview(text)
+    private func select(_ key: String) {
+        // Older entry points ("general", "appearance") live on Overview now.
+        page = Self.pages.contains { $0.key == key } ? key : "overview"
+        for item in sidebarItems { item.selected = item.key == page }
+        guard let host = detail else { return }
+        host.subviews.forEach { $0.removeFromSuperview() }
+        host.enclosingScrollView?.contentView.scroll(to: .zero)
+        let stack = NSStackView()
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(stack)
         NSLayoutConstraint.activate([
-            caption.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
-            caption.topAnchor.constraint(equalTo: card.topAnchor, constant: 10),
-            text.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
-            text.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
-            text.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: 3)
+            stack.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: SettingsStyle.margin),
+            stack.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -SettingsStyle.margin),
+            stack.topAnchor.constraint(equalTo: host.topAnchor, constant: 28),
+            stack.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -SettingsStyle.margin)
         ])
-        return card
-    }
-
-    private func sample() -> NSAttributedString {
-        let value = NSMutableAttributedString()
-        let base: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 14),
-            .foregroundColor: NSColor.labelColor
-        ]
-        func plain(_ text: String) { value.append(NSAttributedString(string: text, attributes: base)) }
-        func marked(_ text: String, _ color: NSColor) {
-            var attributes = base
-            attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.thick.rawValue
-            attributes[.underlineColor] = color
-            value.append(NSAttributedString(string: text, attributes: attributes))
-        }
-        plain("I "); marked("has", Brand.orange); plain(" finished "); marked("teh", Brand.red)
-        plain(" first version and we can "); marked("discuss about", Brand.blue)
-        plain(" it. A gente "); marked("terminamos", Brand.orange); plain(" amanhã.")
-        return value
-    }
-
-    private func buildPipeline() -> NSView {
-        let definitions: [(String, String, String, Icon, [NSColor])] = [
-            ("apps", L.t("ONDE", "WHERE"), L.t("Apps e sites", "Apps & sites"), .apps, [Brand.blue, Brand.sky]),
-            ("engine", "AI", L.t("Motor", "Engine"), .ai, [Brand.indigo, Brand.purple]),
-            ("privacy", L.t("PRIVACIDADE", "PRIVACY"), L.t("Destino do texto", "Where text goes"), .shield, [Brand.green, NSColor(srgbRed: 0.2, green: 0.72, blue: 0.6, alpha: 1)]),
-            ("appearance", L.t("VISUAL", "LOOK"), L.t("Aparência", "Appearance"), .look, [Brand.pink, Brand.purple])
-        ]
-        let list = definitions.map { definition -> NodeButton in
-            let node = NodeButton(page: definition.0, em: definition.1, title: definition.2, detail: "", icon: definition.3, colors: definition.4)
-            node.onClick = { [weak self] in self?.select(definition.0) }
-            nodes[definition.0] = node
-            return node
-        }
-        return Pipeline(nodes: list)
-    }
-
-    private func buildFooter() -> NSView {
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 8
-        for (key, title, icon) in [("general", L.t("Geral", "General"), Icon.sliders),
-                                   ("permissions", L.t("Permissões", "Permissions"), Icon.a11y)] {
-            let button = chip(title, icon: icon, tone: .neutral)
-            button.target = self; button.action = #selector(footerClicked(_:))
-            button.identifier = NSUserInterfaceItemIdentifier(key)
-            footerChips[key] = button
-            row.addArrangedSubview(button)
-        }
-        let spacer = NSView()
-        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        row.addArrangedSubview(spacer)
-        let version = NSTextField(labelWithString: "v0.1.0 · MIT")
-        version.font = .systemFont(ofSize: 11)
-        version.textColor = .tertiaryLabelColor
-        row.addArrangedSubview(version)
-        return row
-    }
-
-    // MARK: - Components
-
-    private enum Tone { case neutral, ok, warn, dark }
-
-    private func chip(_ title: String, icon: Icon, tone: Tone) -> NSButton {
-        let button = NSButton(title: title, target: nil, action: nil)
-        button.isBordered = false
-        button.bezelStyle = .inline
-        button.font = .systemFont(ofSize: 11.5, weight: .medium)
-        button.image = icon.image(size: 13, color: .labelColor)
-        button.imagePosition = .imageLeading
-        button.imageHugsTitle = true
-        button.wantsLayer = true
-        button.layer?.cornerRadius = 11
-        button.heightAnchor.constraint(equalToConstant: 22).isActive = true
-        apply(tone, to: button)
-        return button
-    }
-
-    private func apply(_ tone: Tone, to button: NSButton) {
-        switch tone {
-        case .neutral:
-            button.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
-            button.contentTintColor = .labelColor
-        case .ok:
-            button.layer?.backgroundColor = Brand.green.withAlphaComponent(0.15).cgColor
-            button.contentTintColor = Brand.green.blended(withFraction: 0.35, of: .labelColor) ?? Brand.green
-        case .warn:
-            button.layer?.backgroundColor = Brand.orange.withAlphaComponent(0.16).cgColor
-            button.contentTintColor = Brand.orange.blended(withFraction: 0.4, of: .labelColor) ?? Brand.orange
-        case .dark:
-            button.layer?.backgroundColor = NSColor.labelColor.cgColor
-            button.contentTintColor = .windowBackgroundColor
+        let content = Page(stack: stack)
+        switch page {
+        case "apps": appsPage(content)
+        case "engine": enginePage(content)
+        case "rules": rulesPage(content)
+        case "dictionary": dictionaryPage(content)
+        case "permissions": permissionsPage(content)
+        case "privacy": privacyPage(content)
+        default: overviewPage(content)
         }
     }
 
-    private func tag(_ text: String, _ color: NSColor) -> NSView {
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 10.5, weight: .semibold)
-        label.textColor = color
-        let box = Card()
-        box.radius = 8
-        box.fill = color.withAlphaComponent(0.15)
-        box.ring = nil
-        box.addSubview(label)
-        label.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 8),
-            label.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -8),
-            label.topAnchor.constraint(equalTo: box.topAnchor, constant: 2),
-            label.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -2)
-        ])
-        box.setContentHuggingPriority(.required, for: .horizontal)
-        return box
+    // Collects a page's views so spacing stays on the 8 pt grid.
+    private struct Page {
+        let stack: NSStackView
+        func header(_ title: String, _ subtitle: String) {
+            let heading = NSTextField(labelWithString: title)
+            heading.font = .systemFont(ofSize: 24, weight: .semibold)
+            add(heading)
+            let detail = SettingsController.text(subtitle, size: 13, color: .secondaryLabelColor)
+            add(detail, spacingBefore: 4)
+        }
+        func section(_ title: String) {
+            let label = NSTextField(labelWithString: title)
+            label.font = .systemFont(ofSize: 13, weight: .semibold)
+            add(label, spacingBefore: 24)
+        }
+        func add(_ view: NSView, spacingBefore: CGFloat? = nil, fill: Bool = true) {
+            stack.addArrangedSubview(view)
+            if fill { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
+            if let spacingBefore, stack.arrangedSubviews.count > 1 {
+                stack.setCustomSpacing(spacingBefore, after: stack.arrangedSubviews[stack.arrangedSubviews.count - 2])
+            }
+        }
     }
 
-    private func label(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = .labelColor) -> NSTextField {
-        let field = NSTextField(wrappingLabelWithString: text)
-        field.font = .systemFont(ofSize: size, weight: weight)
-        field.textColor = color
+    // MARK: - Building blocks
+
+    static func text(_ value: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = .labelColor) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: value)
+        field.font = .systemFont(ofSize: size, weight: weight); field.textColor = color
         field.isSelectable = false
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
     }
 
-    private func padded(_ view: NSView, inset: CGFloat = 14, vertical: CGFloat = 10) -> NSView {
-        let holder = Flipped()
-        view.translatesAutoresizingMaskIntoConstraints = false
-        holder.addSubview(view)
-        NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: inset),
-            view.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -inset),
-            view.topAnchor.constraint(equalTo: holder.topAnchor, constant: vertical),
-            view.bottomAnchor.constraint(equalTo: holder.bottomAnchor, constant: -vertical)
-        ])
-        return holder
-    }
-
     private func group(_ rows: [NSView]) -> NSView {
-        let card = Card()
-        card.radius = 12
-        card.fill = .windowBackgroundColor
+        let box = FilledView(fill: SettingsStyle.group, edge: SettingsStyle.edge, radius: 10)
         let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .width
-        stack.spacing = 0
+        stack.orientation = .vertical; stack.alignment = .width; stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
-        card.addSubview(stack)
+        box.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: card.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor)
+            stack.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: box.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: box.bottomAnchor)
         ])
         for (index, row) in rows.enumerated() {
             if index > 0 {
-                let separator = NSBox()
-                separator.boxType = .separator
-                separator.translatesAutoresizingMaskIntoConstraints = false
+                let line = NSBox(); line.boxType = .separator
+                line.translatesAutoresizingMaskIntoConstraints = false
                 let holder = Flipped()
-                holder.addSubview(separator)
+                holder.addSubview(line)
                 NSLayoutConstraint.activate([
-                    separator.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 14),
-                    separator.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -14),
-                    separator.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+                    line.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 16),
+                    line.trailingAnchor.constraint(equalTo: holder.trailingAnchor, constant: -16),
+                    line.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
                     holder.heightAnchor.constraint(equalToConstant: 1)
                 ])
                 stack.addArrangedSubview(holder)
             }
             stack.addArrangedSubview(row)
         }
-        return card
+        return box
     }
 
-    private func row(_ title: String, _ subtitle: String? = nil, accessory: NSView? = nil) -> NSView {
+    // Title (and optional description) on the left, value or control on the right.
+    private func row(_ title: String?, _ subtitle: String? = nil, symbol: String? = nil, symbolColor: NSColor = .secondaryLabelColor,
+                     icon: NSImage? = nil, leading: NSView? = nil, accessory: [NSView] = []) -> NSView {
         let container = Flipped()
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 1
-        let primary = label(title, size: 12.5, weight: .medium)
-        stack.addArrangedSubview(primary)
-        if let subtitle {
-            stack.addArrangedSubview(label(subtitle, size: 11, color: .secondaryLabelColor))
+        let label = NSStackView()
+        label.orientation = .vertical; label.alignment = .leading; label.spacing = 2
+        if let title { label.addArrangedSubview(Self.text(title, size: 13, weight: .medium)) }
+        if let subtitle { label.addArrangedSubview(Self.text(subtitle, size: 11.5, color: .secondaryLabelColor)) }
+        var views: [NSView] = []
+        if let leading {
+            views.append(leading)
+        } else if let icon {
+            let view = NSImageView(image: icon)
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalToConstant: 24).isActive = true
+            view.heightAnchor.constraint(equalToConstant: 24).isActive = true
+            views.append(view)
+        } else if let symbol {
+            let view = ReviewStyle.symbol(symbol, size: 14, color: symbolColor)
+            view.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            views.append(view)
         }
-        for view in stack.arrangedSubviews { view.translatesAutoresizingMaskIntoConstraints = false }
-        let line = NSStackView()
-        line.orientation = .horizontal
-        line.alignment = .centerY
-        line.spacing = 10
-        line.distribution = .fill
+        if title != nil || subtitle != nil { views.append(label) }
+        let spacer = NSView(); spacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        views.append(spacer)
+        views.append(contentsOf: accessory)
+        let line = NSStackView(views: views)
+        line.orientation = .horizontal; line.alignment = .centerY; line.spacing = 10
         line.translatesAutoresizingMaskIntoConstraints = false
-        line.addArrangedSubview(stack)
-        if let accessory {
-            let spacer = NSView()
-            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            line.addArrangedSubview(spacer)
-            line.addArrangedSubview(accessory)
-        }
+        for view in accessory { view.setContentCompressionResistancePriority(.required, for: .horizontal) }
         container.addSubview(line)
         NSLayoutConstraint.activate([
-            line.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-            line.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
-            line.topAnchor.constraint(equalTo: container.topAnchor, constant: 9),
-            line.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -9)
+            line.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 16),
+            line.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -16),
+            line.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
+            line.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -10),
+            container.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
         return container
     }
 
-    @discardableResult
-    private func switchControl(_ on: Bool, changed: @escaping (Bool) -> Void) -> Toggle {
-        let toggle = Toggle(on: on)
-        toggle.onToggle = changed
-        return toggle
+    private func value(_ text: String, color: NSColor = .secondaryLabelColor) -> NSTextField {
+        let field = NSTextField(labelWithString: text)
+        field.font = .systemFont(ofSize: 13); field.textColor = color
+        return field
     }
+
+    private func note(_ text: String, symbol: String? = nil, color: NSColor = .secondaryLabelColor) -> NSView {
+        let label = Self.text(text, size: 12, color: color)
+        guard let symbol else { return label }
+        let line = NSStackView(views: [ReviewStyle.symbol(symbol, size: 12, color: color), label])
+        line.orientation = .horizontal; line.alignment = .firstBaseline; line.spacing = 6
+        return line
+    }
+
+    private func toggle(_ on: Bool, label: String, changed: @escaping (Bool) -> Void) -> NSSwitch {
+        let control = ClosureSwitch()
+        control.state = on ? .on : .off
+        control.handler = changed
+        control.setAccessibilityLabel(label)
+        return control
+    }
+
+    private func button(_ title: String, _ action: Selector, primary: Bool = false) -> NSButton {
+        let b = NSButton(title: title, target: self, action: action)
+        b.bezelStyle = .push; b.controlSize = .regular
+        if primary { b.keyEquivalent = "\r"; b.bezelColor = .controlAccentColor }
+        return b
+    }
+
+    private func link(_ title: String, _ action: Selector) -> NSButton {
+        let b = NSButton(title: title, target: self, action: action)
+        b.isBordered = false
+        b.attributedTitle = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.linkColor])
+        return b
+    }
+
+    private func buttons(_ views: [NSView]) -> NSView {
+        let line = NSStackView(views: views)
+        line.orientation = .horizontal; line.spacing = 8
+        return line
+    }
+
+    private var destination: ReviewDestination { NativeReview.shared.engineDestination }
+
+    private var resolvedEngine: EngineKind {
+        let path = UserDefaults.standard.string(forKey: "opencode.executable") ?? executable.stringValue
+        return EngineChoice.resolve(saved: EngineSelection.saved,
+                                    openCodeInstalled: FileManager.default.isExecutableFile(atPath: path),
+                                    appleAvailable: AppleIntelligenceReview.isAvailable)
+    }
+
+    private static let presets: [(name: String, url: String, model: String)] = [
+        ("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        ("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
+        ("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+        ("Ollama", "http://localhost:11434/v1", "qwen2.5:7b"),
+        ("LM Studio", "http://localhost:1234/v1", "local-model"),
+        (L.t("Personalizado", "Custom"), "", "")
+    ]
 
     // MARK: - Pages
 
-    private func select(_ key: String, animated: Bool = true) {
-        page = key
-        for (name, node) in nodes { node.selected = name == key }
-        for (name, chip) in footerChips { apply(name == key ? .dark : .neutral, to: chip) }
-        guard let host = drawerHost else { return }
-        guard animated else { swapPage(in: host); return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.12
-            host.animator().alphaValue = 0
-        } completionHandler: { [weak self] in
-            guard let self else { return }
-            self.swapPage(in: host)
-            host.alphaValue = 1
+    private func overviewPage(_ page: Page) {
+        page.header(L.t("Visão geral", "Overview"), L.t("Seu assistente de escrita, num relance.", "Your writing assistant, at a glance."))
+        let trusted = PermissionMonitor.shared.trusted
+        if !trusted { page.add(accessCallout(), spacingBefore: 24) }
+        page.section(L.t("Status", "Status"))
+        let engine = destination
+        page.add(group([
+            row(L.t("Acessibilidade", "Accessibility"), symbol: trusted ? "checkmark" : "exclamationmark.triangle",
+                symbolColor: trusted ? ReviewStyle.success : ReviewStyle.improvement,
+                accessory: [value(trusted ? L.t("Ligada", "On") : L.t("Desligada", "Off"), color: trusted ? ReviewStyle.success : ReviewStyle.improvement)]),
+            row(L.t("Motor de IA", "AI engine"), symbol: "cpu",
+                accessory: [value(engine.onDevice ? L.t("Neste Mac", "On this Mac") : engine.line)])
+        ]))
+        page.section(L.t("Geral", "General"))
+        let review = toggle(NativeReview.shared.isEnabled, label: L.t("Revisar ao digitar", "Check while typing")) { [weak self] on in
+            NativeReview.shared.setEnabled(on); self?.updateReview()
         }
-    }
-
-    private func swapPage(in host: NSView) {
-        host.subviews.forEach { $0.removeFromSuperview() }
-        let view: NSView
-        switch page {
-        case "engine": view = enginePage()
-        case "privacy": view = privacyPage()
-        case "appearance": view = appearancePage()
-        case "general": view = generalPage()
-        case "permissions": view = permissionsPage()
-        default: view = appsPage()
-        }
-        view.translatesAutoresizingMaskIntoConstraints = false
-        host.addSubview(view)
-        NSLayoutConstraint.activate([
-            view.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            view.topAnchor.constraint(equalTo: host.topAnchor)
-        ])
-    }
-
-    private func pageStack() -> (NSStackView, NSView) {
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 12
-        return (stack, stack)
-    }
-
-    private func add(_ view: NSView, to stack: NSStackView) {
-        stack.addArrangedSubview(view)
-        view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-    }
-
-    private func heading(_ title: String, _ subtitle: String) -> [NSView] {
-        [label(title, size: 17, weight: .semibold), label(subtitle, size: 12, color: .secondaryLabelColor)]
-    }
-
-    private func appsPage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Apps e sites", "Apps & sites"), L.t("O Entrelinha só lê campos destes apps.", "Entrelinha only reads fields in these apps.")) {
-            stack.addArrangedSubview(item)
-        }
-        let rows = Self.apps.map { app -> NSView in
-            let avatar = Avatar(String(app.name.prefix(1)), app.color)
-            avatar.translatesAutoresizingMaskIntoConstraints = false
-            avatar.widthAnchor.constraint(equalToConstant: 26).isActive = true
-            avatar.heightAnchor.constraint(equalToConstant: 26).isActive = true
-            let toggle = switchControl(NativeReview.shared.isAppEnabled(app.id)) { [weak self] value in
-                NativeReview.shared.setAppEnabled(app.id, value)
-                self?.updateNodes()
-            }
-            let name = label(app.name, size: 12.5, weight: .medium)
-            let status = label(app.note, size: 10.5, color: .tertiaryLabelColor)
-            let text = NSStackView(views: [name, status])
-            text.orientation = .vertical
-            text.alignment = .leading
-            text.spacing = 0
-            let line = NSStackView(views: [avatar, text])
-            line.orientation = .horizontal
-            line.alignment = .centerY
-            line.spacing = 10
-            line.distribution = .fill
-            let spacer = NSView()
-            spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            line.addArrangedSubview(spacer)
-            line.addArrangedSubview(toggle)
-            let container = Flipped()
-            container.addSubview(line)
-            line.translatesAutoresizingMaskIntoConstraints = false
-            NSLayoutConstraint.activate([
-                line.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-                line.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
-                line.topAnchor.constraint(equalTo: container.topAnchor, constant: 8),
-                line.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -8)
-            ])
-            return container
-        }
-        add(group(rows), to: stack)
-        let note = label(L.t("Só estes apps são lidos. Campos de senha e conteúdo protegido são sempre ignorados.",
-                             "Only these apps are read. Password fields and protected content are always skipped."),
-                         size: 11, color: .secondaryLabelColor)
-        add(note, to: stack)
-        return view
-    }
-
-    private func enginePage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Motor", "Engine"), L.t("Ortografia e regras rodam neste Mac. A revisão por IA usa o motor abaixo.",
-                                                    "Spelling and rules run on this Mac. AI review uses the engine below.")) {
-            stack.addArrangedSubview(item)
-        }
-        let tile = IconTile(.term, colors: [NSColor(srgbRed: 0.23, green: 0.23, blue: 0.24, alpha: 1), NSColor(srgbRed: 0.36, green: 0.36, blue: 0.38, alpha: 1)])
-        tile.translatesAutoresizingMaskIntoConstraints = false
-        tile.widthAnchor.constraint(equalToConstant: 32).isActive = true
-        tile.heightAnchor.constraint(equalToConstant: 32).isActive = true
-        let name = label("OpenCode", size: 12.5, weight: .medium)
-        let detail = label(L.t("Usa o modelo selecionado no OpenCode.", "Uses the model selected in OpenCode."), size: 11, color: .secondaryLabelColor)
-        let text = NSStackView(views: [name, detail]); text.orientation = .vertical; text.alignment = .leading; text.spacing = 1
-        let radio = Radio(); radio.on = true
-        radio.translatesAutoresizingMaskIntoConstraints = false
-        radio.widthAnchor.constraint(equalToConstant: 16).isActive = true
-        radio.heightAnchor.constraint(equalToConstant: 16).isActive = true
-        let engineRow = NSStackView(views: [tile, text, tag(L.t("Padrão", "Default"), Brand.indigo), radio])
-        engineRow.orientation = .horizontal; engineRow.alignment = .centerY; engineRow.spacing = 10
-        engineRow.distribution = .fill
-        let engineSpacer = NSView(); engineSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        engineRow.insertArrangedSubview(engineSpacer, at: 2)
-        let planned = NSStackView(views: [
-            label(L.t("Apple Intelligence · Ollama · Provedor na nuvem", "Apple Intelligence · Ollama · Cloud provider"), size: 12),
-            tag(L.t("Planejado", "Planned"), .tertiaryLabelColor)
-        ])
-        planned.orientation = .horizontal; planned.alignment = .centerY; planned.spacing = 10
-        planned.distribution = .fill
-        let plannedSpacer = NSView(); plannedSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        planned.insertArrangedSubview(plannedSpacer, at: 1)
-        add(group([padded(engineRow), padded(planned)]), to: stack)
-
-        let form = Card()
-        form.radius = 12
-        form.fill = .windowBackgroundColor
-        let formStack = NSStackView()
-        formStack.orientation = .vertical
-        formStack.alignment = .leading
-        formStack.spacing = 8
-        formStack.translatesAutoresizingMaskIntoConstraints = false
-        form.addSubview(formStack)
-        NSLayoutConstraint.activate([
-            formStack.leadingAnchor.constraint(equalTo: form.leadingAnchor, constant: 14),
-            formStack.trailingAnchor.constraint(equalTo: form.trailingAnchor, constant: -14),
-            formStack.topAnchor.constraint(equalTo: form.topAnchor, constant: 10),
-            formStack.bottomAnchor.constraint(equalTo: form.bottomAnchor, constant: -10)
-        ])
-        let caption = label(L.t("Executável OpenCode", "OpenCode executable"), size: 11, weight: .medium, color: .secondaryLabelColor)
-        executable.widthAnchor.constraint(equalToConstant: 420).isActive = true
-        configure(loadButton, L.t("Modelos", "Refresh models"), #selector(loadModels))
-        configure(testButton, L.t("Verificar serviço", "Check service"), #selector(testConnection))
-        let actions = NSStackView(views: [loadButton, testButton]); actions.orientation = .horizontal; actions.spacing = 8
-        let modelLabel = label(L.t("Modelo de revisão", "Review model"), size: 11, weight: .medium, color: .secondaryLabelColor)
-        model.widthAnchor.constraint(equalToConstant: 420).isActive = true
-        formStack.addArrangedSubview(caption)
-        formStack.addArrangedSubview(executable)
-        formStack.addArrangedSubview(modelLabel)
-        formStack.addArrangedSubview(model)
-        formStack.addArrangedSubview(actions)
-        configure(suggestButton, "", #selector(useSuggestedModel))
-        suggestButton.isHidden = suggestedModel == nil
-        formStack.addArrangedSubview(feedback)
-        formStack.addArrangedSubview(suggestButton)
-        add(form, to: stack)
-
-        let footer = NSStackView()
-        footer.orientation = .horizontal
-        footer.alignment = .centerY
-        footer.spacing = 10
-        footer.distribution = .fill
-        let note = label(L.t("Credenciais ficam no OpenCode. O Entrelinha nunca troca de motor sozinho.",
-                             "Credentials stay in OpenCode. Entrelinha never switches engines on its own."),
-                         size: 11, color: .secondaryLabelColor)
-        configure(saveButton, L.t("Salvar", "Save"), #selector(save))
-        saveButton.keyEquivalent = "s"; saveButton.keyEquivalentModifierMask = .command
-        footer.addArrangedSubview(note)
-        let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        footer.addArrangedSubview(spacer)
-        footer.addArrangedSubview(saveButton)
-        add(footer, to: stack)
-        refreshFeedback()
-        return view
-    }
-
-    private func privacyPage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Privacidade", "Privacy"), L.t("Para onde o texto vai agora.", "Where your text goes right now.")) {
-            stack.addArrangedSubview(item)
-        }
-        let flow = NSStackView(views: [
-            tag(L.t("Campo focado", "Focused field"), Brand.blue),
-            label("→", size: 12, color: .tertiaryLabelColor),
-            tag("Entrelinha", Brand.indigo),
-            label("→", size: 12, color: .tertiaryLabelColor),
-            tag("OpenCode", Brand.orange)
-        ])
-        flow.orientation = .horizontal; flow.alignment = .centerY; flow.spacing = 8
-        flow.distribution = .fill
-        let flowSpacer = NSView(); flowSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        flow.addArrangedSubview(flowSpacer)
-        add(flow, to: stack)
-        add(group([row(L.t("Revisão por IA", "AI review"), L.t("O modelo escolhido no OpenCode recebe o texto. Pode ser remoto.",
-                                                               "The model chosen in OpenCode receives the text. It may be remote."),
-                       accessory: tag(L.t("Depende do modelo", "Depends on model"), Brand.orange))]), to: stack)
-        add(group([
-            row(L.t("Ignorar senhas e campos protegidos", "Skip password and protected fields"),
-                L.t("Sempre ativo; não pode ser desligado.", "Always on; can't be disabled."),
-                accessory: tag(L.t("Ativo", "On"), Brand.green)),
-            row(L.t("Máximo por revisão", "Max text per review"), nil, accessory: tag(L.t("4.000 caracteres", "4,000 characters"), .secondaryLabelColor)),
-            row(L.t("Histórico de revisão", "Review history"), nil, accessory: tag(L.t("Não armazenado", "Not stored"), Brand.green)),
-            row(L.t("Diagnóstico", "Diagnostics"), nil, accessory: tag(L.t("Só contagens", "Counts only"), Brand.green))
-        ]), to: stack)
-        let note = label(L.t("O Entrelinha nunca envia texto para um motor remoto sem você escolher.",
-                             "Entrelinha never sends text to a remote engine unless you choose it."),
-                         size: 11, color: .secondaryLabelColor)
-        add(note, to: stack)
-        return view
-    }
-
-    private func appearancePage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Aparência", "Appearance"), L.t("Vale para esta janela e para o cartão de sugestões.",
-                                                                "Applies to this window and to the suggestion card.")) {
-            stack.addArrangedSubview(item)
-        }
-        let segmented = Segments(titles: [L.t("Sistema", "System"), L.t("Claro", "Light"), L.t("Escuro", "Dark")],
-                                 selected: ["system", "light", "dark"].firstIndex(of: appearanceValue) ?? 0)
-        segmented.onChange = { [weak self] index in
-            guard let self else { return }
-            UserDefaults.standard.set(["system", "light", "dark"][index], forKey: "ui.appearance")
-            self.applyAppearance()
-            self.updateNodes()
-        }
-        add(group([row(L.t("Tema", "Theme"), nil, accessory: segmented)]), to: stack)
-        add(label(L.t("As cores dos sublinhados são semânticas: vermelho para correção, laranja para melhoria.",
-                      "Underline colors are semantic: red for corrections, orange for improvements."), size: 11, color: .secondaryLabelColor),
-            to: stack)
-        return view
-    }
-
-    private func generalPage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Geral", "General"), L.t("Como o Entrelinha se comporta.", "How Entrelinha behaves.")) {
-            stack.addArrangedSubview(item)
-        }
+        reviewSwitch = review
         language.target = self; language.action = #selector(changeLanguage)
         language.removeAllItems()
-        for (value, title) in [("system", L.t("Seguir o sistema", "Follow system")), ("pt", "Português"), ("en", "English")] {
-            language.addItem(withTitle: title); language.lastItem?.representedObject = value
-            if value == L.selection { language.select(language.lastItem) }
+        for (key, title) in [("system", L.t("Seguir o sistema", "Follow system")), ("pt", "Português"), ("en", "English")] {
+            language.addItem(withTitle: title); language.lastItem?.representedObject = key
+            if key == L.selection { language.select(language.lastItem) }
         }
-        language.controlSize = .small
-        let languageRow = row(L.t("Idioma da interface", "Interface language"), nil, accessory: language)
-        let review = switchControl(NativeReview.shared.isEnabled) { [weak self] value in
-            NativeReview.shared.setEnabled(value)
-            self?.updateReview()
+        language.setAccessibilityLabel(L.t("Idioma", "Language"))
+        let theme = NSSegmentedControl(labels: [L.t("Sistema", "System"), L.t("Claro", "Light"), L.t("Escuro", "Dark")],
+                                       trackingMode: .selectOne, target: self, action: #selector(changeAppearance(_:)))
+        theme.selectedSegment = ["system", "light", "dark"].firstIndex(of: appearanceValue) ?? 0
+        theme.setAccessibilityLabel(L.t("Aparência", "Appearance"))
+        page.add(group([
+            row(L.t("Revisar ao digitar", "Check while typing"), L.t("Revisa após uma pausa. Nada muda sem seu clique.", "Checks after a pause. Nothing changes without your click."),
+                symbol: "text.badge.checkmark", accessory: [review]),
+            row(L.t("Idioma", "Language"), L.t("Interface e revisão: português e inglês.", "Interface and review: Portuguese and English."),
+                symbol: "globe", accessory: [language]),
+            row(L.t("Aparência", "Appearance"), symbol: "circle.lefthalf.filled", accessory: [theme])
+        ]))
+        page.section(L.t("Prévia", "Live preview"))
+        let caption = Self.text(L.t("Texto de exemplo, marcado como no seu app.", "Sample text, marked the way it shows in your apps."), size: 12, color: .secondaryLabelColor)
+        let preview = PreviewText(text: "I has finished teh draft and we can discuss about it tomorow.\nA gente terminamos o relatório e agente conversa amanhã.",
+                                  marks: ["has", "teh", "discuss about it", "tomorow", "terminamos", "agente"])
+        let legend = NSStackView(views: [MarkSwatch(), Self.text(L.t("Correção", "Correction"), size: 12, color: .secondaryLabelColor)])
+        legend.orientation = .horizontal; legend.spacing = 8; legend.setCustomSpacing(24, after: legend.arrangedSubviews[1])
+        let inner = Flipped()
+        for view in [caption, preview, legend] as [NSView] { view.translatesAutoresizingMaskIntoConstraints = false; inner.addSubview(view) }
+        NSLayoutConstraint.activate([
+            caption.leadingAnchor.constraint(equalTo: inner.leadingAnchor, constant: 16),
+            caption.trailingAnchor.constraint(lessThanOrEqualTo: inner.trailingAnchor, constant: -16),
+            caption.topAnchor.constraint(equalTo: inner.topAnchor, constant: 14),
+            preview.leadingAnchor.constraint(equalTo: inner.leadingAnchor, constant: 16),
+            preview.trailingAnchor.constraint(equalTo: inner.trailingAnchor, constant: -16),
+            preview.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: 12),
+            legend.leadingAnchor.constraint(equalTo: inner.leadingAnchor, constant: 16),
+            legend.topAnchor.constraint(equalTo: preview.bottomAnchor, constant: 14),
+            legend.bottomAnchor.constraint(equalTo: inner.bottomAnchor, constant: -16)
+        ])
+        page.add(group([inner]))
+        page.add(note(L.t("Verificações locais rodam na hora, mesmo sem IA.", "Local checks run instantly, even without AI."), symbol: "lock", color: ReviewStyle.success), spacingBefore: 12)
+    }
+
+    private func accessCallout() -> NSView {
+        let box = FilledView(fill: SettingsStyle.calloutFill, edge: SettingsStyle.calloutEdge, radius: 10)
+        let icon = ReviewStyle.symbol("accessibility", size: 18, color: ReviewStyle.improvement)
+        let title = Self.text(L.t("O Entrelinha ainda não vê o seu texto", "Entrelinha can't see your text yet"), size: 13, weight: .semibold)
+        let detail = Self.text(L.t("Ative a Acessibilidade para ele ler o campo onde você digita. Campos de senha nunca são lidos.",
+                                   "Turn on Accessibility so it can read the field you're typing in. Password fields are never read."),
+                               size: 12, color: .secondaryLabelColor)
+        let allow = button(L.t("Permitir acesso…", "Allow access…"), #selector(requestPermission), primary: true)
+        let text = NSStackView(views: [title, detail, allow])
+        text.orientation = .vertical; text.alignment = .leading; text.spacing = 4
+        text.setCustomSpacing(12, after: detail)
+        let line = NSStackView(views: [icon, text])
+        line.orientation = .horizontal; line.alignment = .top; line.spacing = 12
+        line.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(line)
+        NSLayoutConstraint.activate([
+            line.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 16),
+            line.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -16),
+            line.topAnchor.constraint(equalTo: box.topAnchor, constant: 14),
+            line.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -14)
+        ])
+        box.setAccessibilityElement(true)
+        box.setAccessibilityRole(.group)
+        box.setAccessibilityLabel(title.stringValue)
+        return box
+    }
+
+    private func appsPage(_ page: Page) {
+        page.header(L.t("Apps", "Apps"), L.t("Escolha onde o Entrelinha revisa sua escrita.", "Choose where Entrelinha checks your writing."))
+        let list = NativeReview.shared.appList
+        let shown = visibleApps
+        let sections: [(String, [String])] = [
+            (L.t("Apps validados", "Validated apps"), shown.filter { list.validated.contains($0) }),
+            (L.t("Encontrados neste Mac · ainda não testados", "Detected on this Mac · not tested yet"), shown.filter { !list.validated.contains($0) && !list.canRemove($0) }),
+            (L.t("Adicionados por você", "Added by you"), shown.filter { list.canRemove($0) })
+        ]
+        for (title, bundles) in sections where !bundles.isEmpty {
+            page.section(title)
+            page.add(group(bundles.compactMap { appRow($0, list: list) }))
         }
-        let reviewRow = row(L.t("Revisar ao digitar", "Check while typing"),
-                            L.t("Analisa após uma pausa. Nada muda sem seu clique.", "Reviews after a pause. Nothing changes without your click."),
-                            accessory: review)
-        add(group([languageRow, reviewRow]), to: stack)
-        add(label(L.t("O idioma da revisão acompanha o idioma da interface. A detecção por parágrafo chega com o RuleEngine.",
-                      "Review language follows the interface language. Per-paragraph detection arrives with the RuleEngine."),
-                  size: 11, color: .secondaryLabelColor), to: stack)
+        if shown.isEmpty {
+            page.section(L.t("Nenhum app", "No apps"))
+            page.add(group([row(L.t("Nenhum app de escrita conhecido foi encontrado.", "No known writing app was found."), L.t("Adicione um abaixo.", "Add one below."))]))
+        }
+        page.add(button(L.t("Adicionar app…", "Add app…"), #selector(addApp)), spacingBefore: 24, fill: false)
+        page.add(note(L.t("A revisão só roda nos apps ligados e nunca em campos de senha.", "Checks run only in enabled apps and never in password fields.")), spacingBefore: 12)
+    }
+
+    private func appRow(_ bundle: String, list: AppList) -> NSView? {
+        guard let url = Self.appURL(bundle) else { return nil }
+        let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        let control = toggle(list.allows(bundle), label: name) { on in NativeReview.shared.setAppEnabled(bundle, on) }
+        var accessory: [NSView] = []
+        if list.canRemove(bundle) {
+            let remove = link(L.t("Remover", "Remove"), #selector(removeApp(_:)))
+            remove.identifier = NSUserInterfaceItemIdentifier(bundle)
+            remove.setAccessibilityLabel(L.t("Remover \(name)", "Remove \(name)"))
+            accessory.append(remove)
+        }
+        accessory.append(control)
+        return row(name, icon: NSWorkspace.shared.icon(forFile: url.path), accessory: accessory)
+    }
+
+    private func enginePage(_ page: Page) {
+        page.header(L.t("Motor", "Engine"), L.t("Escolha como as sugestões de IA são geradas.", "Choose how AI suggestions are generated."))
+        page.section(L.t("Motor de IA", "AI engine"))
+        let selected = resolvedEngine
+        page.add(group([
+            engineOption(.opencode, "OpenCode", L.t("Usa o modelo escolhido no OpenCode.", "Uses the model chosen in OpenCode."),
+                         symbol: "terminal", selected: selected),
+            engineOption(.apple, "Apple Intelligence",
+                         AppleIntelligenceReview.isAvailable
+                            ? L.t("Roda neste Mac, sem baixar nada.", "Runs on this Mac, nothing to download.")
+                            : (AppleIntelligenceReview.unavailableReason ?? L.t("Indisponível.", "Unavailable.")),
+                         symbol: "apple.logo", selected: selected,
+                         accessory: [value(AppleIntelligenceReview.isAvailable ? L.t("Neste Mac", "On this Mac") : L.t("Indisponível", "Unavailable"),
+                                           color: AppleIntelligenceReview.isAvailable ? ReviewStyle.success : ReviewStyle.improvement)],
+                         enabled: AppleIntelligenceReview.isAvailable),
+            engineOption(.openai, L.t("API compatível com OpenAI", "OpenAI-compatible API"),
+                         L.t("OpenAI, OpenRouter, Groq, Ollama, LM Studio.", "OpenAI, OpenRouter, Groq, Ollama, LM Studio."),
+                         symbol: "cloud", selected: selected),
+            engineOption(.none, L.t("Somente local", "Local only"), L.t("Ortografia e regras, sem IA.", "Spelling and rules, no AI."),
+                         symbol: "minus.circle", selected: selected)
+        ]))
+        switch selected {
+        case .opencode: openCodeConfig(page)
+        case .apple:
+            page.add(note(L.t("O texto não sai deste Mac. Campos acima de 2.500 caracteres ficam só nas correções locais.",
+                              "Text never leaves this Mac. Fields over 2,500 characters stay on local corrections.")), spacingBefore: 16)
+        case .openai: remoteConfig(page)
+        case .none:
+            page.add(note(L.t("Ortografia, gramática e regras continuam funcionando. Reescrever e sugestões de IA ficam desligados.",
+                              "Spelling, grammar and rules keep working. Rewrite and AI suggestions stay off.")), spacingBefore: 16)
+        }
+        page.add(note(L.t("Ortografia e regras locais sempre rodam primeiro. Credenciais ficam no OpenCode ou no Keychain do macOS.",
+                          "Local spelling and rules always run first. Credentials stay in OpenCode or in the macOS Keychain.")), spacingBefore: 24)
+    }
+
+    private func engineOption(_ kind: EngineKind, _ title: String, _ detail: String, symbol: String,
+                              selected: EngineKind, accessory: [NSView] = [], enabled: Bool = true) -> NSView {
+        let radio = NSButton(radioButtonWithTitle: "", target: self, action: #selector(chooseEngine(_:)))
+        radio.tag = EngineKind.allCases.firstIndex(of: kind) ?? 0
+        radio.state = selected == kind ? .on : .off
+        radio.isEnabled = enabled
+        radio.setAccessibilityLabel(title)
+        return row(title, detail, symbol: symbol, leading: radio, accessory: accessory)
+    }
+
+    private func openCodeConfig(_ page: Page) {
+        page.section(L.t("Configuração", "Configuration"))
+        executable.widthAnchor.constraint(equalToConstant: 250).isActive = true
+        model.widthAnchor.constraint(equalToConstant: 250).isActive = true
+        configure(loadButton, L.t("Atualizar modelos", "Refresh models"), #selector(loadModels))
+        configure(testButton, L.t("Verificar serviço", "Check service"), #selector(testConnection))
+        configure(suggestButton, "", #selector(useSuggestedModel))
+        let status = NSStackView(views: [feedback, suggestButton])
+        status.orientation = .vertical; status.alignment = .leading; status.spacing = 6
+        page.add(group([
+            row(L.t("Executável", "Executable"), accessory: [executable]),
+            row(L.t("Modelo", "Model"), accessory: [model]),
+            row(L.t("Status", "Status"), accessory: [loadButton, testButton]),
+            padded(status)
+        ]))
+        configure(saveButton, L.t("Salvar", "Save"), #selector(save))
+        saveButton.keyEquivalent = "s"; saveButton.keyEquivalentModifierMask = .command
+        page.add(saveButton, spacingBefore: 16, fill: false)
+        refreshFeedback()
+    }
+
+    private func remoteConfig(_ page: Page) {
+        page.section(L.t("Conexão", "Connection"))
+        preset.removeAllItems()
+        for item in Self.presets { preset.addItem(withTitle: item.name) }
+        preset.selectItem(withTitle: Self.presets.first { $0.url == baseURLField.stringValue }?.name ?? Self.presets[5].name)
+        preset.target = self; preset.action = #selector(changePreset)
+        preset.setAccessibilityLabel(L.t("Predefinição", "Preset"))
+        preset.widthAnchor.constraint(equalToConstant: 250).isActive = true
+        baseURLField.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        remoteModelField.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        apiKeyField.widthAnchor.constraint(equalToConstant: 300).isActive = true
+        let host = URL(string: baseURLField.stringValue)?.host ?? ""
+        apiKeyField.placeholderString = Keychain.read(host: host) == nil ? "sk-…" : "••••••••"
+        configure(checkEngineButton, L.t("Verificar", "Check"), #selector(checkRemote))
+        page.add(group([
+            row(L.t("Predefinição", "Preset"), accessory: [preset]),
+            row(L.t("URL base", "Base URL"), L.t("HTTPS ou local.", "HTTPS or local."), accessory: [baseURLField]),
+            row(L.t("Modelo", "Model"), accessory: [remoteModelField]),
+            row(L.t("Chave de API", "API key"), L.t("Keychain.", "Keychain."), accessory: [apiKeyField]),
+            row(L.t("Status", "Status"), accessory: [checkEngineButton, button(L.t("Salvar", "Save"), #selector(saveRemote))])
+        ]))
+        if let status = engineStatus() {
+            page.add(note(status.text, symbol: status.symbol, color: status.color), spacingBefore: 12)
+        }
+    }
+
+    private func engineStatus() -> (text: String, symbol: String, color: NSColor)? {
+        switch engineCheckState {
+        case "checking": return (L.t("Verificando…", "Checking…"), "hourglass", .secondaryLabelColor)
+        case "ok": return (L.t("Conectado. \(engineCheckDetail) sugestões na frase de teste.", "Connected. \(engineCheckDetail) suggestions on the test sentence."), "checkmark.circle", ReviewStyle.success)
+        case "http": return (L.t("HTTP \(engineCheckDetail). Verifique URL, modelo e chave.", "HTTP \(engineCheckDetail). Check the URL, model and key."), "exclamationmark.triangle", ReviewStyle.improvement)
+        case "failed": return (L.t("Não foi possível conectar. Verifique URL, modelo e chave.", "Couldn't connect. Check the URL, model and key."), "exclamationmark.triangle", ReviewStyle.improvement)
+        case "invalid": return (L.t("Use HTTPS ou HTTP apenas em localhost.", "Use HTTPS, or HTTP only on localhost."), "exclamationmark.triangle", ReviewStyle.improvement)
+        case "emptyModel": return (L.t("Informe o modelo.", "Enter the model."), "exclamationmark.triangle", ReviewStyle.improvement)
+        case "saved": return (L.t("Configuração salva.", "Settings saved."), "checkmark.circle", ReviewStyle.success)
+        default: return nil
+        }
+    }
+
+    @objc private func chooseEngine(_ sender: NSButton) {
+        let kinds = EngineKind.allCases
+        guard kinds.indices.contains(sender.tag) else { return }
+        let kind = kinds[sender.tag]
+        EngineSelection.store(kind)
+        if kind == .openai {
+            let url = baseURLField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = remoteModelField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !url.isEmpty { UserDefaults.standard.set(url, forKey: "openai.baseURL") }
+            if !name.isEmpty { UserDefaults.standard.set(name, forKey: "openai.model") }
+        }
+        engineCheckState = "idle"
+        select("engine")
+    }
+
+    @objc private func changePreset() {
+        guard let item = Self.presets.first(where: { $0.name == preset.titleOfSelectedItem }) else { return }
+        if !item.url.isEmpty { baseURLField.stringValue = item.url }
+        if !item.model.isEmpty { remoteModelField.stringValue = item.model }
+    }
+
+    private func remoteConfiguration() -> (URL, String, String)? {
+        let value = baseURLField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = remoteModelField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: value), EngineChoice.isAllowedBaseURL(url) else {
+            engineCheckState = "invalid"; select("engine"); return nil
+        }
+        guard !name.isEmpty else {
+            engineCheckState = "emptyModel"; select("engine"); return nil
+        }
+        let key = apiKeyField.stringValue.isEmpty ? (Keychain.read(host: url.host ?? "") ?? "") : apiKeyField.stringValue
+        return (url, name, key)
+    }
+
+    @objc private func saveRemote() {
+        guard let (url, name, key) = remoteConfiguration() else { return }
+        UserDefaults.standard.set(url.absoluteString, forKey: "openai.baseURL")
+        UserDefaults.standard.set(name, forKey: "openai.model")
+        if !apiKeyField.stringValue.isEmpty {
+            Keychain.save(key, host: url.host ?? "")
+            apiKeyField.stringValue = ""
+            apiKeyField.placeholderString = "••••••••"
+        }
+        EngineSelection.store(.openai)
+        engineCheckState = "saved"
+        select("engine")
+    }
+
+    @objc private func checkRemote() {
+        guard !busy, let (url, name, key) = remoteConfiguration() else { return }
+        busy = true
+        engineCheckState = "checking"
+        select("engine")
+        let language = L.language
+        DispatchQueue.global(qos: .userInitiated).async {
+            var state = "failed", detail = ""
+            let engine = try? OpenAICompatibleReview(baseURL: url, model: name, apiKey: key)
+            do {
+                guard let engine else { throw ReviewFailure.isolation }
+                let response = try engine.review("wrng word", language: language, part: .issues)
+                state = "ok"; detail = "\(response.issues.count)"
+            } catch {
+                if let code = engine?.statusCode() { state = "http"; detail = "\(code)" }
+            }
+            DispatchQueue.main.async {
+                self.busy = false
+                self.engineCheckState = state
+                self.engineCheckDetail = detail
+                self.select("engine")
+            }
+        }
+    }
+
+    private func rulesPage(_ page: Page) {
+        page.header(L.t("Regras", "Rules"), L.t("Verificações de ortografia e gramática locais.", "Manage instant spelling and grammar checks."))
+        page.add(note(L.t("Neste Mac", "On device"), symbol: "lock", color: ReviewStyle.success), spacingBefore: 16)
+        page.section(L.t("Verificações", "Writing checks"))
+        page.add(group(Self.rules.map { rule in
+            let control = toggle(!disabledRules.contains(rule.id), label: rule.title) { [weak self] on in
+                guard let self else { return }
+                if on { self.disabledRules.remove(rule.id) } else { self.disabledRules.insert(rule.id) }
+            }
+            return row(rule.title, rule.example, accessory: [value(rule.lang), control])
+        } + [row(L.t("Ortografia", "Spelling"), L.t("Dicionário do macOS · PT-BR, EN", "macOS dictionary · PT-BR, EN"), accessory: [value(L.t("Sempre ligada", "Always on"))])]))
+        page.add(note(L.t("Essas regras rodam localmente e valem na hora, antes da IA responder.",
+                          "These checks run locally and apply right away, before the AI answers.")), spacingBefore: 12)
+    }
+
+    private func dictionaryPage(_ page: Page) {
+        page.header(L.t("Dicionário", "Dictionary"), L.t("Palavras que o Entrelinha nunca deve marcar.", "Words you've chosen to keep."))
+        page.section(L.t("Dicionário pessoal", "Personal dictionary"))
+        wordField.placeholderString = L.t("Palavra para adicionar", "Word to add")
+        wordField.bezelStyle = .roundedBezel
+        wordField.target = self; wordField.action = #selector(addWord)
+        wordField.setAccessibilityLabel(L.t("Palavra para adicionar", "Word to add"))
+        wordField.widthAnchor.constraint(greaterThanOrEqualToConstant: 280).isActive = true
+        let add = button(L.t("Adicionar", "Add"), #selector(addWord))
+        let entry = NSStackView(views: [wordField, add])
+        entry.orientation = .horizontal; entry.spacing = 8
+        page.add(group([padded(entry)]))
+        page.section(L.t("Palavras salvas", "Saved words"))
+        let words = dictionary.storage
+        page.add(group(words.isEmpty ? [row(L.t("Nenhuma palavra ainda", "No words yet"), L.t("Use “Adicionar ao dicionário” no cartão de sugestões.", "Use “Add to dictionary” in the suggestion card."))]
+                        : words.map { word in
+            let remove = link(L.t("Remover", "Remove"), #selector(removeWord(_:)))
+            remove.identifier = NSUserInterfaceItemIdentifier(word)
+            remove.setAccessibilityLabel(L.t("Remover \(word)", "Remove \(word)"))
+            return row(word, accessory: [remove])
+        }))
+        page.section(L.t("Sugestões ignoradas", "Ignored suggestions"))
+        let count = NativeReview.shared.ignoredCount
+        let clear = button(L.t("Limpar", "Clear"), #selector(clearIgnored))
+        clear.isEnabled = count > 0
+        page.add(group([row(L.t("\(count) ignoradas", "\(count) ignored"), L.t("Guardadas como hash por frase, não como texto.", "Stored as hashes per sentence, not as text."), accessory: [clear])]))
+        page.add(note(L.t("Palavras salvas também valem para a ortografia.", "Saved words are ignored by spelling checks too.")), spacingBefore: 12)
+    }
+
+    private func permissionsPage(_ page: Page) {
+        page.header(L.t("Permissões", "Permissions"), L.t("Permita que o Entrelinha funcione nos outros apps.", "Allow Entrelinha to work in other apps."))
+        let trusted = PermissionMonitor.shared.trusted
+        page.section(L.t("Status", "Status"))
+        page.add(group([row(L.t("Acessibilidade", "Accessibility"), L.t("Ler o campo focado, desenhar sublinhados e aplicar mudanças.", "Read the focused field, draw underlines and apply changes."),
+                            symbol: "accessibility", symbolColor: trusted ? ReviewStyle.success : ReviewStyle.improvement,
+                            accessory: [value(trusted ? L.t("Ligada", "On") : L.t("Desligada", "Off"), color: trusted ? ReviewStyle.success : ReviewStyle.improvement)])]))
+        if trusted {
+            page.add(note(L.t("O Entrelinha já pode revisar sua escrita.", "Entrelinha can check your writing."), symbol: "checkmark.circle", color: ReviewStyle.success), spacingBefore: 12)
+            page.add(buttons([button(L.t("Abrir Ajustes do Sistema…", "Open System Settings…"), #selector(openPermissions)),
+                              button(L.t("Verificar novamente", "Check again"), #selector(recheckPermission))]), spacingBefore: 16, fill: false)
+        } else {
+            page.section(L.t("Ativar a Acessibilidade", "Enable Accessibility"))
+            let steps = [
+                L.t("Clique em Permitir acesso. O macOS abre Privacidade e Segurança.", "Click Allow access. macOS opens Privacy & Security."),
+                L.t("Ligue o Entrelinha na lista de Acessibilidade.", "Turn on Entrelinha in the Accessibility list."),
+                L.t("Volte aqui. Esta janela atualiza sozinha.", "Come back here. This window updates by itself.")
+            ]
+            page.add(group(steps.enumerated().map { index, step in
+                let line = NSStackView(views: [StepNumber(index + 1), Self.text(step, size: 13)])
+                line.orientation = .horizontal; line.alignment = .centerY; line.spacing = 12
+                return padded(line)
+            }))
+            page.add(buttons([button(L.t("Permitir acesso…", "Allow access…"), #selector(requestPermission), primary: true),
+                              button(L.t("Verificar novamente", "Check again"), #selector(recheckPermission))]), spacingBefore: 16, fill: false)
+        }
+        page.add(note(L.t("Já estava ligado? Desligue e ligue de novo: um build com outra assinatura precisa da permissão outra vez.",
+                          "Already on? Turn it off and on again: a build with a different signature needs the permission again.")), spacingBefore: 16)
+        let path = NSTextField(labelWithString: Bundle.main.bundlePath)
+        path.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        path.textColor = .tertiaryLabelColor
+        path.lineBreakMode = .byTruncatingMiddle
+        page.add(path, spacingBefore: 8)
+    }
+
+    private func privacyPage(_ page: Page) {
+        page.header(L.t("Privacidade", "Privacy"), L.t("Controle para onde seu texto vai.", "Control where your text is processed."))
+        page.section(L.t("Processamento", "Data processing"))
+        let engine = destination
+        page.add(group([
+            row(L.t("Verificações instantâneas ficam no Mac", "Instant checks stay on device"), L.t("Ortografia e regras rodam neste Mac.", "Spelling and grammar rules run on this Mac."),
+                symbol: "lock", symbolColor: ReviewStyle.success),
+            row(L.t("A IA usa o motor escolhido", "AI uses the selected engine"), engine.line,
+                symbol: engine.onDevice ? "lock" : "globe", symbolColor: engine.onDevice ? ReviewStyle.success : .secondaryLabelColor),
+            row(L.t("Campos de senha são ignorados", "Password fields are excluded"), L.t("Sempre ativo; não pode ser desligado.", "Always on; can't be turned off."),
+                symbol: "lock.shield", symbolColor: ReviewStyle.success),
+            row(L.t("Máximo por revisão", "Max text per review"), symbol: "text.alignleft", accessory: [value(L.t("4.000 caracteres", "4,000 characters"))]),
+            row(L.t("Histórico de revisão", "Review history"), symbol: "clock", accessory: [value(L.t("Não armazenado", "Not stored"))]),
+            row(L.t("Diagnóstico", "Diagnostics"), symbol: "chart.bar", accessory: [value(L.t("Só contagens", "Counts only"))])
+        ]))
+        page.section(L.t("Processamento remoto", "Remote processing"))
+        page.add(Self.text(L.t("Um motor remoto só recebe texto depois que você o escolhe explicitamente. O Entrelinha nunca muda de motor sozinho.",
+                               "A remote engine receives text only after you explicitly choose it. Entrelinha never switches engines on its own."),
+                           size: 13, color: .secondaryLabelColor))
+        page.add(button(L.t("Revisar ajustes do motor", "Review engine settings"), #selector(openEnginePage)), spacingBefore: 12, fill: false)
+    }
+
+    private func padded(_ view: NSView) -> NSView {
+        let holder = Flipped()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: 16),
+            view.trailingAnchor.constraint(lessThanOrEqualTo: holder.trailingAnchor, constant: -16),
+            view.topAnchor.constraint(equalTo: holder.topAnchor, constant: 10),
+            view.bottomAnchor.constraint(equalTo: holder.bottomAnchor, constant: -10)
+        ])
+        return holder
+    }
+    private func spacer() -> NSView {
+        let view = NSView(); view.setContentHuggingPriority(.init(1), for: .horizontal)
         return view
     }
 
-    private func permissionsPage() -> NSView {
-        let (stack, view) = pageStack()
-        for item in heading(L.t("Permissões", "Permissions"), L.t("O macOS controla. O Entrelinha não pode mudar por você.",
-                                                                    "macOS controls these. Entrelinha can't change them for you.")) {
-            stack.addArrangedSubview(item)
+    // MARK: - Stored settings
+
+    private var dictionary: PersonalDictionary {
+        get { PersonalDictionary(words: UserDefaults.standard.stringArray(forKey: "dictionary.words") ?? []) }
+        set { UserDefaults.standard.set(newValue.storage, forKey: "dictionary.words") }
+    }
+    private var disabledRules: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "rules.disabled") ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: "rules.disabled") }
+    }
+    private var appearanceValue: String { UserDefaults.standard.string(forKey: "ui.appearance") ?? "system" }
+
+    private func applyAppearance() {
+        switch appearanceValue {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp.appearance = nil
         }
-        let trusted = PermissionMonitor.shared.trusted
-        let check = NSButton()
-        configure(check, L.t("Verificar novamente", "Check again"), #selector(recheckPermission))
-        let open = NSButton()
-        configure(open, L.t("Abrir Ajustes do Sistema…", "Open System Settings…"), #selector(openPermissions))
-        let actions = NSStackView(views: [check, open]); actions.orientation = .horizontal; actions.spacing = 8
-        add(group([
-            row("Accessibility",
-                L.t("Ler o campo focado, desenhar sublinhados e aplicar mudanças.", "Read the focused field, draw underlines, and apply changes."),
-                accessory: tag(trusted ? L.t("Concedida", "Granted") : L.t("Pendente", "Pending"), trusted ? Brand.green : Brand.orange))
-        ]), to: stack)
-        add(actions, to: stack)
-        let path = NSTextField(labelWithString: Bundle.main.bundlePath)
-        path.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
-        path.textColor = .secondaryLabelColor
-        path.lineBreakMode = .byTruncatingMiddle
-        add(path, to: stack)
-        return view
     }
 
     // MARK: - Actions
 
-    @objc private func openPermissionsPage() { select("permissions") }
-    @objc private func openPrivacyPage() { select("privacy") }
-    @objc private func footerClicked(_ sender: NSButton) {
-        if let id = sender.identifier?.rawValue { select(id) }
-    }
+    @objc private func openEnginePage() { select("engine") }
     @objc private func changeLanguage() {
-        if let value = language.selectedItem?.representedObject as? String { L.set(value) }
+        if let key = language.selectedItem?.representedObject as? String { L.set(key) }
+    }
+    @objc private func changeAppearance(_ sender: NSSegmentedControl) {
+        UserDefaults.standard.set(["system", "light", "dark"][max(0, sender.selectedSegment)], forKey: "ui.appearance")
+        applyAppearance()
     }
     @objc private func openPermissions() { PermissionMonitor.shared.openSettings() }
+    @objc private func requestPermission() { PermissionMonitor.shared.request() }
     @objc private func recheckPermission() {
         PermissionMonitor.shared.refresh()
-        updateChips()
         select("permissions")
     }
     @objc private func loadModels() { run(arguments: ["models"], listing: true) }
@@ -726,6 +816,51 @@ final class SettingsController: NSObject {
         guard let suggestion = suggestedModel else { return }
         model.stringValue = suggestion
         save()
+    }
+    @objc private func addApp() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.prompt = L.t("Adicionar", "Add")
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let self else { return }
+            Self.addApps(at: panel.urls)
+            self.select("apps")
+        }
+    }
+    // Same path the "Add app…" picker uses; returns the bundle ids it added.
+    @discardableResult
+    static func addApps(at urls: [URL]) -> [String] {
+        let own = Bundle.main.bundleIdentifier
+        return urls.compactMap { url in
+            guard let bundle = Bundle(url: url)?.bundleIdentifier, bundle != own,
+                  !NativeReview.shared.appList.canRemove(bundle) else { return nil }
+            NativeReview.shared.addApp(bundle)
+            return NativeReview.shared.appList.canRemove(bundle) ? bundle : nil
+        }
+    }
+    @objc private func removeApp(_ sender: NSButton) {
+        guard let bundle = sender.identifier?.rawValue else { return }
+        NativeReview.shared.removeApp(bundle)
+        select("apps")
+    }
+    @objc private func addWord() {
+        let word = wordField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !word.isEmpty, !word.contains(where: \.isWhitespace) else { return }
+        var words = dictionary; words.add(word); dictionary = words
+        wordField.stringValue = ""
+        select("dictionary")
+        window.makeFirstResponder(wordField)
+    }
+    @objc private func removeWord(_ sender: NSButton) {
+        guard let word = sender.identifier?.rawValue else { return }
+        var words = dictionary; words.remove(word); dictionary = words
+        select("dictionary")
+    }
+    @objc private func clearIgnored() {
+        NativeReview.shared.clearIgnored()
+        select("dictionary")
     }
     @objc private func testConnection() { run(arguments: ["service", "status"], listing: false) }
     @objc private func save() {
@@ -738,53 +873,17 @@ final class SettingsController: NSObject {
         UserDefaults.standard.set(value, forKey: "opencode.model")
         setFeedback("saved")
         if NativeReview.shared.isEnabled { NativeReview.shared.setEnabled(true) }
-        updateNodes()
     }
 
-    // MARK: - State
-
-    private var appearanceValue: String { UserDefaults.standard.string(forKey: "ui.appearance") ?? "system" }
-
-    private func applyAppearance() {
-        switch appearanceValue {
-        case "light": NSApp.appearance = NSAppearance(named: .aqua)
-        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
-        default: NSApp.appearance = nil
-        }
-    }
-
-    private func updateChips() {
-        let trusted = PermissionMonitor.shared.trusted
-        if let chip = accessChip {
-            chip.title = trusted ? L.t("Acessibilidade ativa", "Accessibility on") : L.t("Acessibilidade pendente", "Accessibility pending")
-            chip.image = Icon.a11y.image(size: 13, color: trusted ? Brand.green : Brand.orange)
-            apply(trusted ? .ok : .warn, to: chip)
-        }
-        if let chip = privacyChip {
-            chip.title = L.t("Via OpenCode", "Via OpenCode")
-            chip.image = Icon.lock.image(size: 13, color: Brand.orange)
-            apply(.warn, to: chip)
-        }
-    }
-
-    private func updateNodes() {
-        nodes["apps"]?.detail.stringValue = L.t("\(Self.apps.filter { NativeReview.shared.isAppEnabled($0.id) }.count) de \(Self.apps.count) ativos",
-                                                "\(Self.apps.filter { NativeReview.shared.isAppEnabled($0.id) }.count) of \(Self.apps.count) on")
-        let selectedModel = UserDefaults.standard.string(forKey: "opencode.model") ?? model.stringValue
-        nodes["engine"]?.detail.stringValue = selectedModel.split(separator: "/").last.map(String.init) ?? "OpenCode"
-        nodes["privacy"]?.detail.stringValue = L.t("Depende do modelo", "Depends on model")
-        nodes["appearance"]?.detail.stringValue = appearanceValue == "light" ? L.t("Claro", "Light")
-            : appearanceValue == "dark" ? L.t("Escuro", "Dark") : L.t("Sistema", "System")
-    }
+    // MARK: - Engine feedback
 
     private func updateReview() {
-        reviewSwitch?.setOn(NativeReview.shared.isEnabled, notify: false)
-        updateNodes()
+        reviewSwitch?.state = NativeReview.shared.isEnabled ? .on : .off
     }
 
     private func configure(_ button: NSButton, _ title: String, _ action: Selector) {
-        button.bezelStyle = .rounded
-        button.controlSize = .small
+        button.bezelStyle = .push
+        button.controlSize = .regular
         button.title = title
         button.target = self
         button.action = action
@@ -800,8 +899,8 @@ final class SettingsController: NSObject {
         switch feedbackState {
         case "loading": feedback.stringValue = L.t("Carregando modelos…", "Loading models…")
         case "testing": feedback.stringValue = L.t("Consultando serviço…", "Checking service…")
-        case "loaded": feedback.stringValue = L.t("\(modelCount) modelos disponíveis.", "\(modelCount) models available.")
-        case "saved": feedback.stringValue = L.t("Configurações salvas.", "Settings saved.")
+        case "loaded": feedback.stringValue = L.t("Pronto · \(modelCount) modelos disponíveis.", "Ready · \(modelCount) models available.")
+        case "saved": feedback.stringValue = L.t("Ajustes salvos.", "Settings saved.")
         case "path": feedback.stringValue = L.t("Executável não encontrado. Verifique o caminho.", "Executable not found. Check the path.")
         case "model": feedback.stringValue = L.t("Use o formato provedor/modelo.", "Use provider/model format.")
         case "missing": feedback.stringValue = L.t("Este modelo não está na lista do OpenCode. A revisão por IA vai falhar até você escolher outro.",
@@ -812,7 +911,7 @@ final class SettingsController: NSObject {
         case "service": feedback.stringValue = L.t("Serviço reportado pelo OpenCode. Modelo e credencial não testados.", "Service reported by OpenCode. Model and credential not tested.")
         default: feedback.stringValue = L.t("Escolha seu modelo de revisão.", "Choose your review model.")
         }
-        feedback.textColor = feedbackState == "missing" ? Brand.orange : .secondaryLabelColor
+        feedback.textColor = feedbackState == "missing" ? ReviewStyle.improvement : .secondaryLabelColor
         if let suggestion = suggestedModel {
             let name = suggestion.split(separator: "/").last.map(String.init) ?? suggestion
             suggestButton.title = L.t("Usar \(name)", "Use \(name)")
@@ -871,13 +970,32 @@ final class SettingsController: NSObject {
 
     // MARK: - Public
 
+    func show(page key: String) {
+        select(key)
+        show()
+    }
+
     func show() {
         applyAppearance()
         PermissionMonitor.shared.refresh()
-        updateChips()
+        select(page)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         if !busy && lastLoadedPath != executable.stringValue { loadModels() }
+    }
+
+    // Test hook: press the control with this accessibility label on a page, the way VoiceOver would.
+    func press(label target: String, on pageKey: String) -> Bool {
+        select(pageKey)
+        window.contentView?.layoutSubtreeIfNeeded()
+        func find(_ view: NSView) -> NSView? {
+            if view.isAccessibilityElement() || view is NSControl, view.accessibilityLabel() == target { return view }
+            for child in view.subviews { if let hit = find(child) { return hit } }
+            return nil
+        }
+        guard let root = window.contentView, let control = find(root) else { return false }
+        if let control = control as? NSControl { control.performClick(nil); return true }
+        return control.accessibilityPerformPress()
     }
 
     func loadModelsAndWait(timeout: TimeInterval = 20) {
@@ -886,10 +1004,12 @@ final class SettingsController: NSObject {
         while busy && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
     }
 
-    func render(to path: String, page target: String = "apps", appearance: String? = nil) {
-        if let appearance { window.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua) }
-        if !target.isEmpty { select(target, animated: false) }
-        drawerHost?.alphaValue = 1
+    func render(to path: String, page target: String = "overview", appearance: String? = nil) {
+        if let appearance {
+            let named = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+            NSApp.appearance = named; window.appearance = named
+        }
+        if !target.isEmpty { select(target) }
         window.setContentSize(NSSize(width: 720, height: 650))
         guard let content = window.contentView else { return }
         content.layoutSubtreeIfNeeded()
@@ -900,8 +1020,17 @@ final class SettingsController: NSObject {
 
     @objc private func localize() { build() }
     @objc private func accessChanged() {
-        updateChips()
-        if page == "permissions" { select("permissions") }
+        if page == "overview" || page == "permissions" { select(page) }
     }
     @objc private func reviewChanged() { updateReview() }
+}
+
+private final class ClosureSwitch: NSSwitch {
+    var handler: ((Bool) -> Void)?
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        target = self; action = #selector(changed)
+    }
+    required init?(coder: NSCoder) { nil }
+    @objc private func changed() { handler?(state == .on) }
 }

@@ -2,6 +2,7 @@ import Foundation
 extension Notification.Name {
     static let interfaceLanguageChanged = Notification.Name("Entrelinha.interfaceLanguageChanged")
     static let accessibilityChanged = Notification.Name("Entrelinha.accessibilityChanged")
+    static let openSettings = Notification.Name("Entrelinha.openSettings")
 }
 enum L {
     static var selection: String { UserDefaults.standard.string(forKey: "ui.language") ?? "system" }

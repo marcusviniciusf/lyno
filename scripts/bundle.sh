@@ -60,6 +60,10 @@ cat > "$contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - "$app"
+# A stable identity keeps the Accessibility grant across rebuilds; ad hoc signatures change with every build.
+# Override with ENTRELINHA_SIGN_IDENTITY ("-" forces ad hoc).
+identity="${ENTRELINHA_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ { print $2; exit }')}"
+identity="${identity:--}"
+codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
 printf '%s\n' "$app"

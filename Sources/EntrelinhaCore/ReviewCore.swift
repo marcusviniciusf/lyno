@@ -52,11 +52,15 @@ public struct ResolvedSuggestion: Equatable {
     public let issue: ReviewIssue
     public let range: NSRange
     public let sentence: String
+    // A best guess with no confident correction behind it (e.g. the spell checker's first guess).
+    // Any AI issue on the same text replaces it.
+    public let tentative: Bool
 
-    public init(issue: ReviewIssue, range: NSRange, sentence: String) {
+    public init(issue: ReviewIssue, range: NSRange, sentence: String, tentative: Bool = false) {
         self.issue = issue
         self.range = range
         self.sentence = sentence
+        self.tentative = tentative
     }
 
     public var original: String { issue.original }
@@ -70,6 +74,17 @@ public struct ReviewResponse: Codable {
     public init(issues: [ReviewIssue], rewrites: [RewriteOption]) {
         self.issues = issues
         self.rewrites = rewrites
+    }
+
+    // Issues and rewrites are requested separately, so either key may be missing.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        issues = try container.decodeIfPresent([ReviewIssue].self, forKey: .issues) ?? []
+        rewrites = try container.decodeIfPresent([RewriteOption].self, forKey: .rewrites) ?? []
+    }
+
+    public func with(rewrites: [RewriteOption]) -> ReviewResponse {
+        ReviewResponse(issues: issues, rewrites: rewrites)
     }
 
     // Resolves every issue to one concrete range. Anchors disambiguate repeated
@@ -135,6 +150,10 @@ public struct ReviewResponse: Codable {
             if event["type"] as? String == "error" { throw ReviewFailure.provider }
             if event["type"] as? String == "text", let part = event["part"] as? [String: Any], let chunk = part["text"] as? String { text += chunk }
         }
+        return try parse(text: text, source: source)
+    }
+
+    public static func parse(text: String, source: String) throws -> ReviewResponse {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let raw: String
         if cleaned.hasPrefix("```"), let newline = cleaned.firstIndex(of: "\n"), let end = cleaned.range(of: "```", options: .backwards), end.lowerBound > newline {
