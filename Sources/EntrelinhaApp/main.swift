@@ -93,7 +93,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--render-popover") {
     let path = CommandLine.arguments.count > index + 1 ? CommandLine.arguments[index + 1] : "work/popover-sample.png"
     let tab = CommandLine.arguments.firstIndex(of: "--tab").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil } ?? "correction"
     if let lang = CommandLine.arguments.firstIndex(of: "--lang").flatMap({ CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }) {
-        UserDefaults.standard.set(lang, forKey: "ui.language")
+        L.override = lang
     }
     if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
     if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
