@@ -22,8 +22,31 @@ public enum CorrectionDiff {
     }
 
     public static func issues(original: String, corrected: String, explanation: String, limit: Int = 12) -> [ReviewIssue] {
+        issues(source: original, within: NSRange(location: 0, length: (original as NSString).length),
+               corrected: corrected, explanation: explanation, limit: limit)
+    }
+
+    // Diffs only `range` of `source` against `corrected` (that part, fixed), so long text can be reviewed in
+    // chunks. Anchors come from the full source so they resolve in the whole field.
+    public static func issues(source: String, within range: NSRange, corrected: String, explanation: String,
+                              limit: Int = 12) -> [ReviewIssue] {
+        let ns = source as NSString
+        guard range.location >= 0, NSMaxRange(range) <= ns.length,
+              let found = spans(original: ns.substring(with: range), corrected: corrected) else { return [] }
+        return found.prefix(limit).map { local, replacement in
+            let span = NSRange(location: range.location + local.location, length: local.length)
+            let before = max(0, span.location - 40), after = min(ns.length, NSMaxRange(span) + 40)
+            return ReviewIssue(original: ns.substring(with: span), replacement: replacement, category: .correction,
+                               explanation: explanation,
+                               prefix: ns.substring(with: NSRange(location: before, length: span.location - before)),
+                               suffix: ns.substring(with: NSRange(location: NSMaxRange(span), length: after - NSMaxRange(span))))
+        }
+    }
+
+    // Word-level changes as (range in original, replacement); nil when the output reads as a rewrite.
+    static func spans(original: String, corrected: String) -> [(NSRange, String)]? {
         let source = tokens(original), target = tokens(corrected).map(\.text)
-        guard !source.isEmpty, source.count <= 600, target.count <= 900 else { return [] }
+        guard !source.isEmpty, source.count <= 600, target.count <= 900 else { return nil }
         let n = source.count, m = target.count
         var table = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
         for i in stride(from: n - 1, through: 0, by: -1) {
@@ -38,17 +61,18 @@ public enum CorrectionDiff {
             else if table[i + 1][j] >= table[i][j + 1] { i += 1 } else { j += 1 }
         }
         matches.append((n, m))
-        let ns = original as NSString
-        var issues: [ReviewIssue] = []
+        var spans: [(NSRange, String)] = []
         var changed = 0
         var previous = (-1, -1)
         for match in matches {
             let removed = (previous.0 + 1)..<match.0, inserted = (previous.1 + 1)..<match.1
             defer { previous = match }
             guard !removed.isEmpty || !inserted.isEmpty else { continue }
-            let words = inserted.map { target[$0] }
             changed += removed.count
-            var spans: [(NSRange, String)] = []
+            // A fix touches a few words. Bigger blocks mean the model dropped or invented a sentence; applying
+            // them would delete the user's text, so they are skipped.
+            guard removed.count <= maxBlock, inserted.count <= maxBlock else { continue }
+            let words = inserted.map { target[$0] }
             if removed.count == inserted.count {
                 // Same word count: one fix per word reads better than one block.
                 for (r, t) in zip(removed, inserted) where source[r].text != target[t] { spans.append((source[r].range, target[t])) }
@@ -63,16 +87,11 @@ public enum CorrectionDiff {
             } else if match.0 < n {
                 spans.append((source[match.0].range, (words + [source[match.0].text]).joined(separator: " ")))
             }
-            for (range, replacement) in spans {
-                let before = max(0, range.location - 40), after = min(ns.length, NSMaxRange(range) + 40)
-                issues.append(ReviewIssue(original: ns.substring(with: range), replacement: replacement, category: .correction,
-                                          explanation: explanation,
-                                          prefix: ns.substring(with: NSRange(location: before, length: range.location - before)),
-                                          suffix: ns.substring(with: NSRange(location: NSMaxRange(range), length: after - NSMaxRange(range)))))
-            }
         }
         // Mostly-changed output is a rewrite, not a set of fixes.
-        guard changed <= max(3, n / 2) else { return [] }
-        return Array(issues.prefix(limit))
+        guard changed <= max(3, n / 2) else { return nil }
+        return spans
     }
+
+    static let maxBlock = 4
 }

@@ -1,5 +1,6 @@
 import AppKit
 import EntrelinhaCore
+import KeyboardShortcuts
 
 // Settings window: source list on the left, grouped form rows on the right ("Quiet assistance" handoff).
 final class SettingsController: NSObject {
@@ -20,7 +21,10 @@ final class SettingsController: NSObject {
     private var suggestedModel: String?
     private let suggestButton = NSButton()
     private let wordField = NSTextField()
+    private var launchLoginError: String?
+    private let saveLanguageToolButton = NSButton()
     private let preset = NSPopUpButton()
+    private let languageToolURL = NSTextField()
     private let baseURLField = NSTextField()
     private let remoteModelField = NSTextField()
     private let apiKeyField = NSSecureTextField()
@@ -34,6 +38,7 @@ final class SettingsController: NSObject {
         ("engine", "Motor", "Engine", "cpu"),
         ("rules", "Regras", "Rules", "checklist"),
         ("dictionary", "Dicionário", "Dictionary", "book"),
+        ("shortcuts", "Atalhos", "Shortcuts", "keyboard"),
         ("permissions", "Permissões", "Permissions", "accessibility"),
         ("privacy", "Privacidade", "Privacy", "hand.raised")
     ]
@@ -68,7 +73,7 @@ final class SettingsController: NSObject {
         executable.lineBreakMode = .byTruncatingMiddle
         executable.setAccessibilityLabel(L.t("Executável OpenCode", "OpenCode executable"))
         model.isEditable = true; model.completes = true; model.numberOfVisibleItems = 9
-        model.stringValue = UserDefaults.standard.string(forKey: "opencode.model") ?? "opencode-go/glm-5.3-flash"
+        model.stringValue = UserDefaults.standard.string(forKey: "opencode.model") ?? OpenCodeDefaults.model
         model.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
         model.setAccessibilityLabel(L.t("Modelo", "Model"))
         feedback.font = .systemFont(ofSize: 12)
@@ -77,6 +82,10 @@ final class SettingsController: NSObject {
         baseURLField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
         baseURLField.bezelStyle = .roundedBezel
         baseURLField.setAccessibilityLabel(L.t("URL base", "Base URL"))
+        languageToolURL.stringValue = UserDefaults.standard.string(forKey: "languagetool.url") ?? "http://localhost:8081"
+        languageToolURL.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        languageToolURL.bezelStyle = .roundedBezel
+        languageToolURL.setAccessibilityLabel(L.t("Servidor LanguageTool", "LanguageTool server"))
         remoteModelField.stringValue = UserDefaults.standard.string(forKey: "openai.model") ?? "gpt-4o-mini"
         remoteModelField.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
         remoteModelField.bezelStyle = .roundedBezel
@@ -183,6 +192,7 @@ final class SettingsController: NSObject {
         case "engine": enginePage(content)
         case "rules": rulesPage(content)
         case "dictionary": dictionaryPage(content)
+        case "shortcuts": shortcutsPage(content)
         case "permissions": permissionsPage(content)
         case "privacy": privacyPage(content)
         default: overviewPage(content)
@@ -348,6 +358,10 @@ final class SettingsController: NSObject {
 
     private static let presets: [(name: String, url: String, model: String)] = [
         ("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+        ("Anthropic", "https://api.anthropic.com/v1", "claude-haiku-5-5"),
+        ("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash"),
+        ("Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"),
+        ("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
         ("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini"),
         ("Groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
         ("Ollama", "http://localhost:11434/v1", "qwen2.5:7b"),
@@ -386,13 +400,26 @@ final class SettingsController: NSObject {
                                        trackingMode: .selectOne, target: self, action: #selector(changeAppearance(_:)))
         theme.selectedSegment = ["system", "light", "dark"].firstIndex(of: appearanceValue) ?? 0
         theme.setAccessibilityLabel(L.t("Aparência", "Appearance"))
+        let launch = toggle(LaunchAtLogin.isEnabled, label: L.t("Abrir no login", "Launch at login")) { [weak self] on in
+            if let error = LaunchAtLogin.set(on) {
+                self?.launchLoginError = error
+            } else {
+                self?.launchLoginError = nil
+            }
+            self?.select("overview")
+        }
         page.add(group([
             row(L.t("Revisar ao digitar", "Check while typing"), L.t("Revisa após uma pausa. Nada muda sem seu clique.", "Checks after a pause. Nothing changes without your click."),
                 symbol: "text.badge.checkmark", accessory: [review]),
             row(L.t("Idioma", "Language"), L.t("Interface e revisão: português e inglês.", "Interface and review: Portuguese and English."),
                 symbol: "globe", accessory: [language]),
-            row(L.t("Aparência", "Appearance"), symbol: "circle.lefthalf.filled", accessory: [theme])
+            row(L.t("Aparência", "Appearance"), symbol: "circle.lefthalf.filled", accessory: [theme]),
+            row(L.t("Abrir no login", "Launch at login"), L.t("Abre junto com o Mac.", "Starts with your Mac."),
+                symbol: "power", accessory: [launch])
         ]))
+        if let error = launchLoginError {
+            page.add(note(error, symbol: "exclamationmark.triangle", color: ReviewStyle.improvement), spacingBefore: 10)
+        }
         page.section(L.t("Prévia", "Live preview"))
         let caption = Self.text(L.t("Texto de exemplo, marcado como no seu app.", "Sample text, marked the way it shows in your apps."), size: 12, color: .secondaryLabelColor)
         let preview = PreviewText(text: "I has finished teh draft and we can discuss about it tomorow.\nA gente terminamos o relatório e agente conversa amanhã.",
@@ -414,6 +441,34 @@ final class SettingsController: NSObject {
         ])
         page.add(group([inner]))
         page.add(note(L.t("Verificações locais rodam na hora, mesmo sem IA.", "Local checks run instantly, even without AI."), symbol: "lock", color: ReviewStyle.success), spacingBefore: 12)
+        page.add(button(L.t("Mostrar boas-vindas novamente", "Show welcome again"), #selector(showWelcome)), spacingBefore: 12, fill: false)
+    }
+
+    private func shortcutsPage(_ page: Page) {
+        page.header(L.t("Atalhos", "Shortcuts"), L.t("Abrem o cartão e reescrevem nos apps ligados. Pausar funciona em qualquer app.",
+                                                     "Open the card and rewrite in enabled apps. Pause works in any app."))
+        page.section(L.t("Globais", "Global"))
+        page.add(group([
+            shortcutRow(.openCard, L.t("Abrir o cartão do campo", "Open the field card")),
+            shortcutRow(.rewriteSelection, L.t("Reescrever a seleção", "Rewrite the selection")),
+            shortcutRow(.pauseReview, L.t("Pausar ou retomar", "Pause or resume"))
+        ]))
+        page.add(note(L.t("Clique no atalho para gravar outro. Os três valem só nos apps ativos.",
+                          "Click a shortcut to record another one. They only apply to enabled apps.")), spacingBefore: 12)
+    }
+
+    private func shortcutRow(_ name: KeyboardShortcuts.Name, _ title: String) -> NSView {
+        row(title, nil, symbol: "keyboard", leading: KeyboardShortcuts.RecorderCocoa(for: name))
+    }
+
+    @objc private func saveLanguageTool() {
+        guard let url = URL(string: languageToolURL.stringValue), EngineChoice.isAllowedBaseURL(url) else { NSSound.beep(); return }
+        UserDefaults.standard.set(url.absoluteString, forKey: "languagetool.url")
+    }
+
+    @objc private func showWelcome() {
+        UserDefaults.standard.set(false, forKey: "onboarding.completed")
+        NotificationCenter.default.post(name: .showOnboarding, object: nil)
     }
 
     private func accessCallout() -> NSView {
@@ -476,7 +531,8 @@ final class SettingsController: NSObject {
             accessory.append(remove)
         }
         accessory.append(control)
-        return row(name, icon: NSWorkspace.shared.icon(forFile: url.path), accessory: accessory)
+        let status = list.validated.contains(bundle) ? L.t("Testado", "Tested") : L.t("Experimental", "Experimental")
+        return row(name, status, icon: NSWorkspace.shared.icon(forFile: url.path), accessory: accessory)
     }
 
     private func enginePage(_ page: Page) {
@@ -485,7 +541,7 @@ final class SettingsController: NSObject {
         let selected = resolvedEngine
         page.add(group([
             engineOption(.opencode, "OpenCode", L.t("Usa o modelo escolhido no OpenCode.", "Uses the model chosen in OpenCode."),
-                         symbol: "terminal", selected: selected),
+                         symbol: "terminal", selected: selected, accessory: [value(L.t("Avançado", "Advanced"))]),
             engineOption(.apple, "Apple Intelligence",
                          AppleIntelligenceReview.isAvailable
                             ? L.t("Roda neste Mac, sem baixar nada.", "Runs on this Mac, nothing to download.")
@@ -549,7 +605,7 @@ final class SettingsController: NSObject {
         page.section(L.t("Conexão", "Connection"))
         preset.removeAllItems()
         for item in Self.presets { preset.addItem(withTitle: item.name) }
-        preset.selectItem(withTitle: Self.presets.first { $0.url == baseURLField.stringValue }?.name ?? Self.presets[5].name)
+        preset.selectItem(withTitle: Self.presets.first { $0.url == baseURLField.stringValue }?.name ?? Self.presets.last!.name)
         preset.target = self; preset.action = #selector(changePreset)
         preset.setAccessibilityLabel(L.t("Predefinição", "Preset"))
         preset.widthAnchor.constraint(equalToConstant: 250).isActive = true
@@ -661,13 +717,34 @@ final class SettingsController: NSObject {
         page.header(L.t("Regras", "Rules"), L.t("Verificações de ortografia e gramática locais.", "Manage instant spelling and grammar checks."))
         page.add(note(L.t("Neste Mac", "On device"), symbol: "lock", color: ReviewStyle.success), spacingBefore: 16)
         page.section(L.t("Verificações", "Writing checks"))
+        let clarity = toggle(UserDefaults.standard.bool(forKey: "clarity.enabled"), label: L.t("Sugerir clareza", "Suggest clearer wording")) { on in
+            UserDefaults.standard.set(on, forKey: "clarity.enabled")
+        }
         page.add(group(Self.rules.map { rule in
             let control = toggle(!disabledRules.contains(rule.id), label: rule.title) { [weak self] on in
                 guard let self else { return }
                 if on { self.disabledRules.remove(rule.id) } else { self.disabledRules.insert(rule.id) }
             }
             return row(rule.title, rule.example, accessory: [value(rule.lang), control])
-        } + [row(L.t("Ortografia", "Spelling"), L.t("Dicionário do macOS · PT-BR, EN", "macOS dictionary · PT-BR, EN"), accessory: [value(L.t("Sempre ligada", "Always on"))])]))
+        } + [
+            row(L.t("Sugerir clareza", "Suggest clearer wording"), L.t("A IA marca frases que podem ficar mais claras. Requer OpenCode ou API; a Apple Intelligence só corrige.",
+                                                                       "The AI marks sentences that could be clearer. Needs OpenCode or an API; Apple Intelligence only fixes errors."),
+                symbol: "sparkles", accessory: [clarity]),
+            row(L.t("Ortografia", "Spelling"), L.t("Dicionário do macOS · PT-BR, EN", "macOS dictionary · PT-BR, EN"), accessory: [value(L.t("Sempre ligada", "Always on"))])
+        ]))
+        page.section(L.t("LanguageTool", "LanguageTool"))
+        let languageTool = toggle(UserDefaults.standard.bool(forKey: "languagetool.enabled"), label: L.t("LanguageTool", "LanguageTool")) { on in
+            UserDefaults.standard.set(on, forKey: "languagetool.enabled")
+        }
+        languageToolURL.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        configure(saveLanguageToolButton, L.t("Salvar", "Save"), #selector(saveLanguageTool))
+        page.add(group([
+            row(L.t("LanguageTool", "LanguageTool"), L.t("Regras extras, sem IA. Funciona com qualquer motor.", "Extra rules, no AI. Works with any engine."),
+                symbol: "text.magnifyingglass", accessory: [languageTool]),
+            row(L.t("Servidor", "Server"), L.t("Padrão: localhost:8081 (brew install languagetool).", "Default: localhost:8081 (brew install languagetool)."),
+                accessory: [languageToolURL, saveLanguageToolButton])
+        ]))
+        page.add(note(L.t("Só HTTPS, ou HTTP neste Mac. Com um servidor remoto (como o público), o texto sai deste Mac.", "HTTPS only, or HTTP on this Mac. With a remote server (such as the public one), text leaves this Mac.")), spacingBefore: 10)
         page.add(note(L.t("Essas regras rodam localmente e valem na hora, antes da IA responder.",
                           "These checks run locally and apply right away, before the AI answers.")), spacingBefore: 12)
     }
@@ -756,6 +833,17 @@ final class SettingsController: NSObject {
                                "A remote engine receives text only after you explicitly choose it. Entrelinha never switches engines on its own."),
                            size: 13, color: .secondaryLabelColor))
         page.add(button(L.t("Revisar ajustes do motor", "Review engine settings"), #selector(openEnginePage)), spacingBefore: 12, fill: false)
+        page.section(L.t("Atualizações", "Updates"))
+        let updates = toggle(UserDefaults.standard.bool(forKey: "updates.enabled"),
+                             label: L.t("Verificar atualizações", "Check for updates")) { on in
+            UserDefaults.standard.set(on, forKey: "updates.enabled")
+            if on { UpdateChecker.shared.checkNow() }
+        }
+        page.add(group([
+            row(L.t("Verificar atualizações", "Check for updates"),
+                L.t("Uma vez por dia, só a versão. Nenhum texto é enviado.", "Once a day, only the version. No text is sent."),
+                symbol: "arrow.triangle.2.circlepath", accessory: [updates])
+        ]))
     }
 
     private func padded(_ view: NSView) -> NSView {

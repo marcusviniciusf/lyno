@@ -14,6 +14,10 @@ extension ReviewEngine {
     }
 }
 
+enum ReviewSettings {
+    static var clarity: Bool { UserDefaults.standard.bool(forKey: "clarity.enabled") }
+}
+
 // `--engine <kind>` overrides the saved choice for one launch (test hook).
 enum EngineSelection {
     nonisolated(unsafe) static var override: String?

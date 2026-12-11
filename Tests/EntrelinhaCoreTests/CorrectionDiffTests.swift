@@ -45,4 +45,28 @@ final class CorrectionDiffTests: XCTestCase {
         let resolved = ReviewResponse(issues: [issue], rewrites: []).resolve(in: "the cat the dgo")
         XCTAssertEqual(resolved.first?.range, NSRange(location: 12, length: 3))
     }
+
+    func testDroppedSentenceIsNotAFix() {
+        let original = "We met today. The plan is ready and the team agreed on every step. See you soon."
+        let corrected = "We met today. See you soon."
+        XCTAssertEqual(fixes(original, corrected), [])
+    }
+
+    func testChunkIssuesAnchorInTheWholeSource() throws {
+        let source = "First part is fine.\n\nSecond part has a wrng word."
+        let chunk = (source as NSString).range(of: "Second part has a wrng word.")
+        let issue = try XCTUnwrap(CorrectionDiff.issues(source: source, within: chunk, corrected: "Second part has a wrong word.",
+                                                        explanation: "x").first)
+        XCTAssertEqual(issue.original, "wrng")
+        XCTAssertEqual(issue.prefix, "First part is fine.\n\nSecond part has a ".suffix(40).description)
+        let resolved = ReviewResponse(issues: [issue], rewrites: []).resolve(in: source)
+        XCTAssertEqual(resolved.first?.range, (source as NSString).range(of: "wrng"))
+    }
+
+    func testChunkWithoutSurroundingWhitespaceStillDiffsCleanly() {
+        let source = "One sentence here. Two sentence wrng."
+        let chunk = (source as NSString).range(of: " Two sentence wrng.")
+        let found = CorrectionDiff.issues(source: source, within: chunk, corrected: "Two sentence wrong.", explanation: "x")
+        XCTAssertEqual(found.map { "\($0.original)->\($0.replacement)" }, ["wrng.->wrong."])
+    }
 }

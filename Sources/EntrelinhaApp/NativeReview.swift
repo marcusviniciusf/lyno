@@ -17,7 +17,13 @@ private func cocoaRect(_ rect: CGRect) -> CGRect {
 }
 // Opt-in structural trace (`--trace <file>`): roles, frames, AX error codes. Never logs text.
 enum Trace {
-    static let path: String? = CommandLine.arguments.firstIndex(of: "--trace").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }
+    static let path: String? = {
+        #if DEBUG
+        return CommandLine.arguments.firstIndex(of: "--trace").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil }
+        #else
+        return nil
+        #endif
+    }()
     static func log(_ line: @autoclosure () -> String) {
         guard let path else { return }
         let entry = String(format: "%.3f ", Date().timeIntervalSince1970) + line() + "\n"
@@ -30,6 +36,7 @@ private final class PassivePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 private final class UnderlineButton: NSButton {
+    var category: ReviewCategory = .correction
     var issue: ReviewIssue?
     var onHover: ((UnderlineButton) -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -40,7 +47,8 @@ private final class UnderlineButton: NSButton {
     }
     override func mouseEntered(with event: NSEvent) { onHover?(self) }
     override func draw(_ dirtyRect: NSRect) {
-        ReviewStyle.drawMark(x: 1, width: bounds.width - 2, y: bounds.midY)
+        ReviewStyle.drawMark(x: 1, width: bounds.width - 2, y: bounds.midY,
+                             color: category == .improvement ? ReviewStyle.clarity : ReviewStyle.correction)
     }
 }
 // Floating pill near the field: count, checking, error or no issues.
@@ -86,6 +94,7 @@ private final class BadgeButton: NSButton {
         switch status {
         case "…": return ReviewStyle.neutralFill
         case "!": return ReviewStyle.improvement
+        case "II": return ReviewStyle.neutralFill
         case "e", "0": return ReviewStyle.success
         default: return ReviewStyle.correction
         }
@@ -103,6 +112,7 @@ private final class BadgeButton: NSButton {
         icon.contentTintColor = .white
         label.isHidden = checking || clean
         label.stringValue = status == "!" ? "!" : status
+        label.textColor = status == "II" ? .secondaryLabelColor : .white
         let text: String
         if checking { text = L.t("Entrelinha, revisando", "Entrelinha, checking") }
         else if status == "!" { text = L.t("Entrelinha, erro na revisão. Abrir detalhes", "Entrelinha, check failed. Open details") }
@@ -163,12 +173,23 @@ private final class PopoverPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
+enum ReviewState: String {
+    case paused, waiting, permission, unsupported, long, reviewing, ready, error, stale
+}
+enum CardTab: String {
+    case correction, improvement, rewrite, selection
+}
+enum RewritesState {
+    case idle, loading, ready, failed, unavailable
+}
+
 final class NativeReview: NSObject {
     static let shared = NativeReview()
-    static let validatedApps = ["at.studio.AsideBrowser", "net.whatsapp.WhatsApp", "me.paolino.fastsapp"]
+    static let validatedApps = ["com.apple.TextEdit", "com.apple.Notes", "com.tinyspeck.slackmacgap"]
     // Known writing apps; the ones installed show up in Settings, off until the user turns them on.
     static let knownApps = [
-        "com.tinyspeck.slackmacgap", "com.hnc.Discord", "ru.keepcoder.Telegram", "desktop.WhatsApp",
+        "at.studio.AsideBrowser", "net.whatsapp.WhatsApp", "me.paolino.fastsapp",
+        "com.hnc.Discord", "ru.keepcoder.Telegram", "desktop.WhatsApp",
         "com.apple.MobileSMS", "com.apple.mail", "com.apple.Notes", "com.apple.TextEdit", "com.apple.iWork.Pages",
         "com.microsoft.Word", "com.microsoft.Outlook", "com.microsoft.teams2", "com.readdle.smartemail-Mac",
         "com.superhuman.electron", "notion.id", "md.obsidian", "com.linear", "net.shinyfrog.bear",
@@ -186,7 +207,7 @@ final class NativeReview: NSObject {
         UserDefaults.standard.set(list.disabled.sorted(), forKey: "review.disabledApps")
         UserDefaults.standard.set(list.enabled.sorted(), forKey: "review.enabledApps")
         if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier, !list.allows(front), field != nil {
-            invalidate(); field = nil; text = ""; attempted = ""; setState("waiting")
+            invalidate(); field = nil; text = ""; attempted = ""; setState(.waiting)
         }
     }
     func addApp(_ bundle: String) { var list = appList; list.add(bundle); store(list) }
@@ -205,9 +226,14 @@ final class NativeReview: NSObject {
     private var resolved: [ResolvedSuggestion] = []
     // On-device spelling, grammar and rules, shown before the AI answers.
     private var local: [ResolvedSuggestion] = []
+    private var ruleSuggestions: [ResolvedSuggestion] = []
+    private var spellingSuggestions: [ResolvedSuggestion] = []
+    private var languageToolSuggestions: [ResolvedSuggestion] = []
+    private var languageToolClient: LanguageToolClient?
+    private var languageToolText = ""
     private var localChecked = ""
     private var rewrites: [RewriteOption] = []
-    private var rewritesState = "idle"
+    private var rewritesState = RewritesState.idle
     private var rewriteClient: ReviewEngine?
     // Part of the text the Rewrite tab works on; nil means the whole text.
     private var rewriteRange: NSRange?
@@ -229,28 +255,114 @@ final class NativeReview: NSObject {
     private var popoverSeconds: Double?
     private var spelling: [ReviewIssue] = []
     private var acceptedAt: Date?
+    #if DEBUG
     // Test hook: clicks the first underline once it appears, since shells cannot post real clicks.
     var autoAccept = false
     var autoOpenPopover = false
     // Test hook: opens the selection card once the pill shows, then applies it with `autoAccept`.
     var autoSelectionFix = false
+    #endif
+    private var cardKeyMonitor: Any?
     private var badge: PassivePanel?
     private var badgeButton: BadgeButton?
     private var suggestions: NSPanel?
-    private(set) var state = "paused"
+    private(set) var state = ReviewState.paused
+    private var pausedUntil: Date?
+    var isPaused: Bool { pausedUntil.map { $0 > Date() } ?? false }
     private var undoEntry: (AXUIElement, pid_t, String, String, NSRange, String)?
     private var currentIssue: ReviewIssue?
-    private var popoverTab = "correction"
+    private var popoverTab = CardTab.correction
 
     func start() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.poll() }
+        cardKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handleCardKey(event)
+        }
+    }
+    private func handleCardKey(_ event: NSEvent) -> NSEvent? {
+        guard suggestions?.isVisible == true, suggestions?.isKeyWindow == true else { return event }
+        let issues = visibleResponse()?.issues ?? []
+        let pool = popoverTab == .improvement ? issues.filter { $0.category == .improvement } : issues.filter { $0.category == .correction }
+        // A focused button keeps its own Return/Space handling.
+        if suggestions?.firstResponder is NSButton, event.keyCode == 36 { return event }
+        switch event.keyCode {
+        case 36:
+            // Return runs the visible primary action only: the selection fix, or the shown issue.
+            switch popoverTab {
+            case .selection:
+                guard let range = rewriteRange, let fix = selectionFix(), fix.range == range else { return event }
+                replace(range, with: fix.text)
+            case .rewrite:
+                return event
+            default:
+                guard let issue = currentIssue ?? pool.first else { return event }
+                applyIssue(issue)
+            }
+            return nil
+        case 53:
+            suggestions?.orderOut(nil); hoverOpened = false
+            return nil
+        case 123:
+            step(pool: pool, delta: -1); return nil
+        case 124:
+            step(pool: pool, delta: 1); return nil
+        case 0 where event.modifierFlags.contains(.command) && event.modifierFlags.contains(.shift):
+            let corrections = visibleSuggestions().filter { $0.issue.category == .correction }
+            let applied = LocalSuggestions.applying(corrections, to: text, within: nil)
+            if applied.applied > 0 { replace(NSRange(location: 0, length: (text as NSString).length), with: applied.text) }
+            return nil
+        default:
+            return event
+        }
     }
     func setEnabled(_ value: Bool) {
         enabled = value
+        pausedUntil = value ? pausedUntil : nil
         UserDefaults.standard.set(value, forKey: "review.enabled")
         invalidate(); field = nil; text = ""; attempted = ""
-        setState(value ? "waiting" : "paused")
+        setState(value ? .waiting : .paused)
+    }
+    func pause(for seconds: TimeInterval) {
+        pausedUntil = Date().addingTimeInterval(seconds)
+        invalidate(); setState(.paused)
+        showBadge(title: "II")
+    }
+    func pauseUntilTomorrow() {
+        let tomorrow = Calendar.current.startOfDay(for: Date().addingTimeInterval(86_400))
+        pause(for: max(60, tomorrow.timeIntervalSinceNow))
+    }
+    func resume() {
+        pausedUntil = nil
+        setState(enabled ? .waiting : .paused)
+        if field != nil { showBadge(title: "e") }
+        attempted = ""
+        NotificationCenter.default.post(name: .reviewStateChanged, object: nil)
+    }
+    // A field from an app left behind can linger for one poll; only act on the app in front, unpaused.
+    private var shortcutTargetReady: Bool {
+        guard enabled, !isPaused, field != nil, let bundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
+        return appList.allows(bundle)
+    }
+    func openCardFromShortcut() {
+        guard shortcutTargetReady else { return }
+        if selectionFix() != nil { selectionAction(); return }
+        hoverOpened = false
+        showPopover(issue: nil)
+    }
+    func rewriteFromShortcut() {
+        guard shortcutTargetReady else { return }
+        if rewriteRange != selection { rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = .idle }
+        rewriteRange = selection
+        popoverTab = .rewrite; currentIssue = nil; hoverOpened = false
+        showPopover(issue: nil)
+    }
+    func togglePauseFromShortcut() {
+        if isPaused { resume() }
+        else if enabled { pause(for: 3_600) }
+        else { setEnabled(true) }
+        NotificationCenter.default.post(name: .reviewStateChanged, object: nil)
     }
     func isAppEnabled(_ bundle: String) -> Bool { appList.allows(bundle) }
     func setAppEnabled(_ bundle: String, _ enabled: Bool) {
@@ -266,13 +378,14 @@ final class NativeReview: NSObject {
         values["popoverVisible"] = suggestions?.isVisible == true
         return values
     }
-    private func setState(_ value: String) {
+    private func setState(_ value: ReviewState) {
         if state != value { Trace.log("state \(state) -> \(value)"); state = value; NotificationCenter.default.post(name: .reviewStateChanged, object: nil) }
     }
     private func invalidate() {
         revision = UUID(); client?.cancel(); client = nil; response = nil; resolved = []
+        languageToolClient?.cancel(); languageToolClient = nil; languageToolSuggestions = []; languageToolText = ""
         local = []; localChecked = ""; localSeconds = nil; aiSeconds = nil
-        rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = "idle"; rewriteRange = nil
+        rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = .idle; rewriteRange = nil
         selection = nil; selectionPanel?.orderOut(nil)
         currentIssue = nil
         underlineWindows.forEach { $0.orderOut(nil) }; underlineWindows.removeAll(); underlineLayout = []
@@ -295,12 +408,13 @@ final class NativeReview: NSObject {
     }
     private func poll() {
         guard enabled else { return }
-        guard PermissionMonitor.shared.trusted else { invalidate(); setState("permission"); return }
+        if isPaused { setState(.paused); return }
+        guard PermissionMonitor.shared.trusted else { invalidate(); setState(.permission); return }
         guard let front = NSWorkspace.shared.frontmostApplication,
               let bundle = front.bundleIdentifier, appList.allows(bundle) else {
             // Do not read another app's tree or retain its text after leaving supported apps.
             if field != nil { invalidate(); field = nil; text = ""; attempted = "" }
-            setState("waiting"); return
+            setState(.waiting); return
         }
         exposeTextGeometry(front.processIdentifier)
         guard let current = focused(in: front.processIdentifier),
@@ -309,7 +423,7 @@ final class NativeReview: NSObject {
               (attribute(current, kAXSubroleAttribute) as? String) != kAXSecureTextFieldSubrole,
               (attribute(current, "AXProtectedContent") as? Bool) != true,
               let currentText = attribute(current, kAXValueAttribute) as? String else {
-            invalidate(); field = nil; text = ""; attempted = ""; setState("unsupported"); return
+            invalidate(); field = nil; text = ""; attempted = ""; setState(.unsupported); return
         }
         // Never send unbounded editors or composition-in-progress.
         if let marked = attribute(current, "AXMarkedTextRange"), CFGetTypeID(marked) == AXValueGetTypeID() {
@@ -319,31 +433,37 @@ final class NativeReview: NSObject {
                 invalidate(); stableSince = Date(); return
             }
         }
-        guard currentText.utf16.count <= 4000 else { invalidate(); setState("long"); return }
+        guard currentText.utf16.count <= 4000 else { invalidate(); setState(.long); return }
         let changedField = field.map { !CFEqual($0, current) } ?? true
         if changedField || currentText != text {
             if changedField { Trace.log("focus bundle=\(bundle) role=\(role) subrole=\(attribute(current, kAXSubroleAttribute) as? String ?? "-") length=\(currentText.utf16.count)") }
             invalidate(); field = current; pid = front.processIdentifier; fieldBundle = bundle; text = currentText; runCache = nil
-            stableSince = Date(); attempted = ""; setState("waiting")
+            stableSince = Date(); attempted = ""; setState(.waiting)
         }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         updateSelection()
         if localChecked != text, Date().timeIntervalSince(stableSince) > 0.3 { checkLocally() }
-        if response != nil { renderUnderlines(); return }
-        if client != nil { if visibleSuggestions().isEmpty { showBadge(title: "…") } else { renderUnderlines() }; return }
-        // Local suggestions show right away, but must not stop the AI review from running.
-        if attempted == text { if resolved.isEmpty { showBadge(title: state == "error" ? "!" : "e") } else { renderUnderlines() }; return }
-        guard Date().timeIntervalSince(stableSince) > 1.2 else { if !resolved.isEmpty { renderUnderlines() }; return }
-        analyze()
+        let decision = ReviewScheduler.next(
+            hasResponse: response != nil,
+            requestInFlight: client != nil,
+            attemptedCurrentText: attempted == text,
+            hasLocal: !visibleSuggestions().isEmpty,
+            stableSeconds: Date().timeIntervalSince(stableSince))
+        switch decision {
+        case .render: renderUnderlines()
+        case .showBadge: showBadge(title: client != nil ? "…" : (state == .error ? "!" : "e"))
+        case .wait: break
+        case .analyze: analyze()
+        }
     }
     private func analyze() {
         let original = text, version = revision
         attempted = original
         guard let request = makeClient() else {
             Trace.log("engine none length=\(original.utf16.count)")
-            setState("ready"); renderUnderlines(); return
+            setState(.ready); renderUnderlines(); return
         }
-        client = request; setState("reviewing")
+        client = request; setState(.reviewing)
         if visibleSuggestions().isEmpty { showBadge(title: "…") }
         let language = L.language
         let flagged = Array(Set(local.filter(\.tentative).map(\.original))).sorted()
@@ -357,12 +477,12 @@ final class NativeReview: NSObject {
                     self.response = response
                     self.resolved = LocalSuggestions.merge(local: self.local, remote: response.resolve(in: original))
                     self.aiSeconds = Date().timeIntervalSince(self.stableSince)
-                    self.setState("ready")
+                    self.setState(.ready)
                     self.renderUnderlines()
-                case .failure: self.setState("error"); self.showBadge(title: "!")
+                case .failure: self.setState(.error); self.showBadge(title: "!")
                 }
                 // An open selection card may show tentative guesses the AI just confirmed or replaced.
-                if self.suggestions?.isVisible == true, self.popoverTab == "selection", self.acceptedAt == nil { self.showPopover(issue: nil) }
+                if self.suggestions?.isVisible == true, self.popoverTab == .selection, self.acceptedAt == nil { self.showPopover(issue: nil) }
             }
         }
     }
@@ -378,7 +498,7 @@ final class NativeReview: NSObject {
         switch resolvedEngine {
         case .opencode:
             let executable = UserDefaults.standard.string(forKey: "opencode.executable") ?? OpenCodeLocator.defaultPath()
-            let model = UserDefaults.standard.string(forKey: "opencode.model") ?? "opencode-go/glm-5.3-flash"
+            let model = UserDefaults.standard.string(forKey: "opencode.model") ?? OpenCodeDefaults.model
             return OpenCodeReview(executable: executable, model: model)
         case .apple:
             return AppleIntelligenceReview()
@@ -394,12 +514,42 @@ final class NativeReview: NSObject {
     private func checkLocally() {
         localChecked = text
         let disabledRules = Set(UserDefaults.standard.stringArray(forKey: "rules.disabled") ?? [])
-        let rules = LocalSuggestions.fromRules(RuleEngine(disabled: disabledRules).check(text), in: text)
+        ruleSuggestions = LocalSuggestions.fromRules(RuleEngine(disabled: disabledRules).check(text), in: text)
         spelling = []
-        local = LocalSuggestions.merge(local: rules + spellingAndGrammar(text), remote: [])
-        resolved = LocalSuggestions.merge(local: local, remote: response?.resolve(in: text) ?? [])
+        spellingSuggestions = spellingAndGrammar(text)
+        rebuildLocal()
+        checkLanguageTool(text)
         localSeconds = Date().timeIntervalSince(stableSince)
         renderUnderlines()
+    }
+    // Rules first, then LanguageTool, then the macOS dictionary guesses, then AI.
+    private func rebuildLocal() {
+        var merged = LocalSuggestions.merge(local: ruleSuggestions, remote: [])
+        if !languageToolSuggestions.isEmpty {
+            merged = LocalSuggestions.merge(local: merged + languageToolSuggestions, remote: [])
+        }
+        merged = LocalSuggestions.merge(local: merged + spellingSuggestions, remote: [])
+        local = merged
+        resolved = LocalSuggestions.merge(local: local, remote: response?.resolve(in: text) ?? [])
+    }
+    private func checkLanguageTool(_ source: String) {
+        guard UserDefaults.standard.bool(forKey: "languagetool.enabled"), languageToolText != source else { return }
+        let value = UserDefaults.standard.string(forKey: "languagetool.url") ?? "http://localhost:8081"
+        guard let url = URL(string: value), let client = LanguageToolClient(baseURL: url) else { return }
+        languageToolText = source
+        languageToolClient?.cancel(); languageToolClient = client
+        let version = revision
+        DispatchQueue.global(qos: .userInitiated).async {
+            let found = (try? client.check(source)) ?? []
+            DispatchQueue.main.async {
+                guard self.revision == version, self.text == source else { return }
+                self.languageToolClient = nil
+                self.languageToolSuggestions = found
+                Trace.log("languagetool count=\(found.count)")
+                self.rebuildLocal()
+                self.renderUnderlines()
+            }
+        }
     }
     // macOS spelling and grammar checker: on device, no network.
     private func spellingAndGrammar(_ text: String) -> [ResolvedSuggestion] {
@@ -438,27 +588,27 @@ final class NativeReview: NSObject {
         PersonalDictionary(words: UserDefaults.standard.stringArray(forKey: "dictionary.words") ?? [])
     }
     private func requestRewrites() {
-        guard rewritesState != "loading", rewritesState != "ready", !text.isEmpty else { return }
+        guard rewritesState != .loading, rewritesState != .ready, !text.isEmpty else { return }
         let full = text, version = revision, language = L.language
         let target = rewriteRange.flatMap { NSMaxRange($0) <= (full as NSString).length ? $0 : nil }
         let original = target.map { (full as NSString).substring(with: $0) } ?? full
         let key = rewriteRange
         guard let request = makeClient() else {
-            rewritesState = "unavailable"
-            if suggestions?.isVisible == true, popoverTab == "rewrite" { showPopover(issue: nil) }
+            rewritesState = .unavailable
+            if suggestions?.isVisible == true, popoverTab == .rewrite { showPopover(issue: nil) }
             return
         }
-        rewriteClient = request; rewritesState = "loading"
+        rewriteClient = request; rewritesState = .loading
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try request.review(original, language: language, part: .rewrites) }
             DispatchQueue.main.async {
                 guard self.revision == version, self.text == full, self.rewriteRange == key else { return }
                 self.rewriteClient = nil
                 switch result {
-                case .success(let response): self.rewrites = response.rewrites; self.rewritesState = "ready"
-                case .failure: self.rewritesState = "failed"
+                case .success(let response): self.rewrites = response.rewrites; self.rewritesState = .ready
+                case .failure: self.rewritesState = .failed
                 }
-                if self.suggestions?.isVisible == true, self.popoverTab == "rewrite" { self.showPopover(issue: nil) }
+                if self.suggestions?.isVisible == true, self.popoverTab == .rewrite { self.showPopover(issue: nil) }
             }
         }
     }
@@ -584,7 +734,10 @@ final class NativeReview: NSObject {
     }
     private func visibleSuggestions() -> [ResolvedSuggestion] {
         let words = dictionary
-        return resolved.filter { $0.issue.category != .improvement && !ignoreList.contains($0, in: text) && !words.filters($0.issue) }
+        let clarity = UserDefaults.standard.bool(forKey: "clarity.enabled")
+        return resolved.filter {
+            (clarity || $0.issue.category != .improvement) && !ignoreList.contains($0, in: text) && !words.filters($0.issue)
+        }
     }
     private func visibleResponse() -> ReviewResponse? {
         guard response != nil || !resolved.isEmpty else { return nil }
@@ -612,11 +765,13 @@ final class NativeReview: NSObject {
             panel.level = .floating; panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false; panel.hidesOnDeactivate = false
             let button = UnderlineButton(title: "", target: self, action: #selector(selectUnderline(_:)))
             button.isBordered = false
+            button.category = issue.category
             button.issue = issue
             button.onHover = { [weak self] sender in self?.hoverUnderline(sender) }
             button.setAccessibilityLabel(issue.original + ": " + issue.explanation)
             panel.contentView = button; panel.orderFrontRegardless(); underlineWindows.append(panel)
         }
+        #if DEBUG
         if autoOpenPopover, let first = underlineWindows.first?.contentView as? UnderlineButton {
             autoOpenPopover = false
             DispatchQueue.main.async { first.performClick(nil) }
@@ -627,6 +782,7 @@ final class NativeReview: NSObject {
                 }
             }
         }
+        #endif
         NotificationCenter.default.post(name: .reviewStateChanged, object: nil)
     }
     private func underlineSpots(for suggestions: [ResolvedSuggestion]) -> [UnderlineSpot] {
@@ -687,7 +843,7 @@ final class NativeReview: NSObject {
     }
     private func open(_ sender: UnderlineButton, pinned: Bool) {
         guard let issue = sender.issue else { return }
-        currentIssue = issue; popoverTab = issue.category.rawValue
+        currentIssue = issue; popoverTab = issue.category == .improvement ? .improvement : .correction
         showPopover(issue: issue)
         hoverOpened = !pinned
         if !pinned { watchHover() }
@@ -701,10 +857,10 @@ final class NativeReview: NSObject {
         guard field != nil else { return }
         let started = Date()
         defer { popoverSeconds = Date().timeIntervalSince(started); NotificationCenter.default.post(name: .reviewStateChanged, object: nil) }
-        if let issue { currentIssue = issue; popoverTab = issue.category.rawValue }
+        if let issue { currentIssue = issue; popoverTab = issue.category == .improvement ? .improvement : .correction }
         if let old = suggestions { old.orderOut(nil) }
         acceptedAt = nil; toast?.orderOut(nil)
-        if popoverTab == "rewrite" { requestRewrites() }
+        if popoverTab == .rewrite { requestRewrites() }
         let width: CGFloat = 420
         let (card, measured, selected) = makeCard(result: visibleResponse(), tab: popoverTab, current: currentIssue, undoAvailable: undoEntry != nil)
         currentIssue = selected
@@ -715,7 +871,7 @@ final class NativeReview: NSObject {
         panel.contentView = card
         card.layoutSubtreeIfNeeded()
         panel.setContentSize(NSSize(width: width, height: max(measured, card.fittingSize.height)))
-        let selectionAnchor = popoverTab == "rewrite" || popoverTab == "selection"
+        let selectionAnchor = popoverTab == .rewrite || popoverTab == .selection
             ? rewriteRange.flatMap { bounds($0) ?? bounds(NSRange(location: $0.location, length: 1)) } : nil
         let anchor = selectionAnchor ?? currentIssue.flatMap { anchorRect(for: $0) } ?? fieldRect()
         if let anchor { place(panel, above: anchor) } else { panel.center() }
@@ -724,12 +880,13 @@ final class NativeReview: NSObject {
         panel.invalidateShadow()
     }
     // Builds the contextual card from a review result so it can also be rendered for visual evidence.
-    private func makeCard(result: ReviewResponse?, tab kind: String, current: ReviewIssue?, undoAvailable: Bool) -> (NSView, CGFloat, ReviewIssue?) {
+    private func makeCard(result: ReviewResponse?, tab kind: CardTab, current: ReviewIssue?, undoAvailable: Bool) -> (NSView, CGFloat, ReviewIssue?) {
         let issues = result?.issues ?? []
         let corrections = issues.filter { $0.category == .correction }
+        let improvements = issues.filter { $0.category == .improvement }
         var chosen = current
         var selectionData: (range: NSRange, fixed: String, count: Int, checking: Bool)?
-        if kind == "selection", let range = rewriteRange, NSMaxRange(range) <= (text as NSString).length {
+        if kind == .selection, let range = rewriteRange, NSMaxRange(range) <= (text as NSString).length {
             let corrections = visibleSuggestions().filter { $0.issue.category == .correction }
             let applied = LocalSuggestions.applying(corrections, to: text, within: range)
             let guessing = corrections.contains { $0.tentative && NSIntersectionRange($0.range, range).length > 0 }
@@ -741,16 +898,16 @@ final class NativeReview: NSObject {
         } else if let selectionData {
             body = .selectionFix(original: (text as NSString).substring(with: selectionData.range),
                                  fixed: selectionData.fixed, count: selectionData.count, checking: selectionData.checking)
-        } else if kind == "rewrite" {
+        } else if kind == .rewrite {
             let destination = engineDestination
             switch rewritesState {
-            case "failed": body = .rewritesFailed
-            case "unavailable": body = .rewritesUnavailable
-            case "ready": body = .rewritesReady(result?.rewrites ?? [], destination)
+            case .failed: body = .rewritesFailed
+            case .unavailable: body = .rewritesUnavailable
+            case .ready: body = .rewritesReady(result?.rewrites ?? [], destination)
             default: body = (result?.rewrites.isEmpty == false) ? .rewritesReady(result?.rewrites ?? [], destination) : .rewritesLoading(destination)
             }
         } else {
-            let pool = corrections
+            let pool = kind == .improvement ? improvements : corrections
             let selected = current.flatMap { item in pool.first(where: { $0.original == item.original && $0.replacement == item.replacement }) } ?? pool.first
             chosen = selected
             if let issue = selected, let index = pool.firstIndex(of: issue) {
@@ -758,7 +915,7 @@ final class NativeReview: NSObject {
                 body = .issue(issue, index: index, total: pool.count, spelling: spelling.contains(issue),
                               destination: isLocal ? .thisMac : engineDestination)
             } else if result == nil {
-                body = state == "error" ? .reviewFailed : .checking
+                body = state == .error ? .reviewFailed : .checking
             } else if client != nil {
                 body = .checking
             } else {
@@ -768,10 +925,10 @@ final class NativeReview: NSObject {
         var actions = ReviewCardActions()
         actions.selectTab = { [weak self] key in
             guard let self else { return }
-            if key == "rewrite", self.rewriteRange != nil, self.popoverTab != "rewrite", kind != "selection" {
-                self.rewriteRange = nil; self.rewriteClient?.cancel(); self.rewriteClient = nil; self.rewrites = []; self.rewritesState = "idle"
+            if key == "rewrite", self.rewriteRange != nil, self.popoverTab != .rewrite, kind != .selection {
+                self.rewriteRange = nil; self.rewriteClient?.cancel(); self.rewriteClient = nil; self.rewrites = []; self.rewritesState = .idle
             }
-            self.acceptedAt = nil; self.popoverTab = key; self.currentIssue = nil; self.showPopover(issue: nil)
+            self.acceptedAt = nil; self.popoverTab = CardTab(rawValue: key) ?? .correction; self.currentIssue = nil; self.showPopover(issue: nil)
         }
         actions.accept = { [weak self] in guard let self, let target = self.currentIssue ?? chosen else { return }; self.applyIssue(target) }
         actions.ignore = { [weak self] in
@@ -788,11 +945,11 @@ final class NativeReview: NSObject {
             UserDefaults.standard.set(words.storage, forKey: "dictionary.words")
             self.currentIssue = nil; self.renderUnderlines(); self.showPopover(issue: nil)
         }
-        let pool = corrections
+        let pool = kind == .improvement ? improvements : corrections
         actions.previous = { [weak self] in self?.step(pool: pool, delta: -1) }
         actions.next = { [weak self] in self?.step(pool: pool, delta: 1) }
         actions.useRewrite = { [weak self] rewrite in self?.applyRewrite(rewrite) }
-        actions.retryRewrites = { [weak self] in guard let self else { return }; self.rewritesState = "idle"; self.showPopover(issue: nil) }
+        actions.retryRewrites = { [weak self] in guard let self else { return }; self.rewritesState = .idle; self.showPopover(issue: nil) }
         actions.retryReview = { [weak self] in guard let self else { return }; self.attempted = ""; self.suggestions?.orderOut(nil) }
         actions.undo = { [weak self] in
             guard let self else { return }
@@ -810,7 +967,9 @@ final class NativeReview: NSObject {
             Trace.log("fixAll count=\(applied.applied)")
             self.replace(NSRange(location: 0, length: (self.text as NSString).length), with: applied.text)
         }
-        let model = ReviewCardModel(tab: kind, corrections: corrections.count, body: body)
+        let model = ReviewCardModel(tab: kind.rawValue, corrections: corrections.count,
+                                    improvements: improvements.count,
+                                    showsClarity: UserDefaults.standard.bool(forKey: "clarity.enabled"), body: body)
         let (card, height) = ReviewCard.make(model, actions: actions)
         return (card, height, chosen)
     }
@@ -824,7 +983,7 @@ final class NativeReview: NSObject {
             let local = ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host.lowercased())
             return ReviewDestination(onDevice: local, engine: local ? nil : host)
         case .opencode:
-            return .engine(model: UserDefaults.standard.string(forKey: "opencode.model") ?? "opencode-go/glm-5.3-flash")
+            return .engine(model: UserDefaults.standard.string(forKey: "opencode.model") ?? OpenCodeDefaults.model)
         }
     }
     private var toast: NSPanel?
@@ -899,10 +1058,10 @@ final class NativeReview: NSObject {
             selectionSample = ReviewResponse(issues: resolved.map(\.issue), rewrites: [])
         }
         let kind = tab.hasPrefix("rewrite") ? "rewrite" : tab == "selection" ? "selection" : "correction"
-        rewritesState = ["rewrite": "ready", "rewrite-error": "failed", "rewrite-unavailable": "unavailable"][tab] ?? "loading"
+        rewritesState = ["rewrite": RewritesState.ready, "rewrite-error": .failed, "rewrite-unavailable": .unavailable][tab] ?? .loading
         acceptedAt = tab == "accepted" ? Date() : nil
         let result: ReviewResponse? = tab == "empty" ? ReviewResponse(issues: [], rewrites: []) : tab == "checking" ? nil : (selectionSample ?? sample)
-        let (card, height, _) = makeCard(result: result, tab: kind, current: nil, undoAvailable: true)
+        let (card, height, _) = makeCard(result: result, tab: CardTab(rawValue: kind) ?? .correction, current: nil, undoAvailable: true)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: ReviewCardView.width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false; window.backgroundColor = .clear
         window.contentView = card
@@ -973,6 +1132,7 @@ final class NativeReview: NSObject {
         panel.setFrameOrigin(origin)
         panel.orderFrontRegardless(); panel.invalidateShadow()
         Trace.log("selection length=\(range.length) fixes=\(fixes)")
+        #if DEBUG
         if autoSelectionFix, fixes > 0 {
             autoSelectionFix = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
@@ -985,6 +1145,7 @@ final class NativeReview: NSObject {
                 }
             }
         }
+        #endif
     }
     private var lastSelectionFixes = -1
     private func hideSelection() {
@@ -1002,8 +1163,8 @@ final class NativeReview: NSObject {
         guard let range = selection else { return }
         if let fix = selectionFix() {
             Trace.log("selectionFix count=\(fix.applied)")
-            if rewriteRange != range { rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = "idle" }
-            rewriteRange = range; popoverTab = "selection"; currentIssue = nil; hoverOpened = false
+            if rewriteRange != range { rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = .idle }
+            rewriteRange = range; popoverTab = .selection; currentIssue = nil; hoverOpened = false
             selectionPanel?.orderOut(nil)
             showPopover(issue: nil)
             return
@@ -1012,8 +1173,8 @@ final class NativeReview: NSObject {
     }
     private func rewriteSelection() {
         guard let range = selection else { return }
-        if rewriteRange != range { rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = "idle" }
-        rewriteRange = range; popoverTab = "rewrite"; currentIssue = nil; hoverOpened = false
+        if rewriteRange != range { rewriteClient?.cancel(); rewriteClient = nil; rewrites = []; rewritesState = .idle }
+        rewriteRange = range; popoverTab = .rewrite; currentIssue = nil; hoverOpened = false
         selectionPanel?.orderOut(nil)
         showPopover(issue: nil)
     }
@@ -1023,7 +1184,7 @@ final class NativeReview: NSObject {
               front.processIdentifier == pid || front.processIdentifier == ProcessInfo.processInfo.processIdentifier,
               let app = NSRunningApplication(processIdentifier: pid) else {
             Trace.log("replace stale valueMatches=\((attribute(field!, kAXValueAttribute) as? String) == text) front=\(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "-")")
-            setState("stale"); invalidate(); return
+            setState(.stale); invalidate(); return
         }
         app.activate(from: NSRunningApplication.current, options: [])
         _ = AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
@@ -1039,7 +1200,7 @@ final class NativeReview: NSObject {
             let ready = sameField && setRange == .success && selected == expected
             Trace.log("replace attempt=\(attempt) focused=\(current != nil) sameField=\(sameField) setRange=\(setRange.rawValue) selectedLength=\(selected?.utf16.count ?? -1) expectedLength=\(expected.utf16.count)")
             if ready { insert(); return }
-            guard attempt < 8, attribute(field, kAXValueAttribute) as? String == actual else { setState("unsupported"); return }
+            guard attempt < 8, attribute(field, kAXValueAttribute) as? String == actual else { setState(.unsupported); return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { select(attempt: attempt + 1) }
         }
         func insert() {
@@ -1049,7 +1210,7 @@ final class NativeReview: NSObject {
                 let value = attribute(field, kAXValueAttribute) as? String
                 Trace.log("replace setSelectedText=\(setText.rawValue) applied=\(value == after) changed=\(value != actual)")
                 if value == after { self.finishReplace(entry, undoing: undoing); return }
-                guard value == actual else { self.setState("unsupported"); self.invalidate(); self.attempted = ""; return }
+                guard value == actual else { self.setState(.unsupported); self.invalidate(); self.attempted = ""; return }
                 self.paste(replacement, into: field, actual: actual, after: after, entry: entry, undoing: undoing)
             }
         }
@@ -1076,7 +1237,7 @@ final class NativeReview: NSObject {
             }
             let applied = attribute(field, kAXValueAttribute) as? String == after
             Trace.log("replace paste applied=\(applied) changed=\((attribute(field, kAXValueAttribute) as? String) != actual) lengthNow=\((attribute(field, kAXValueAttribute) as? String)?.utf16.count ?? -1) expectedLength=\(after.utf16.count)")
-            if applied { self.finishReplace(entry, undoing: undoing) } else { self.setState("unsupported"); self.invalidate(); self.attempted = "" }
+            if applied { self.finishReplace(entry, undoing: undoing) } else { self.setState(.unsupported); self.invalidate(); self.attempted = "" }
         }
     }
     // After an undo there is nothing left to confirm, so no toast and no redo entry.

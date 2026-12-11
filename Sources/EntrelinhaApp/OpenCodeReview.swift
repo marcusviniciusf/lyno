@@ -1,6 +1,10 @@
 import Foundation
 import EntrelinhaCore
 
+enum OpenCodeDefaults {
+    static let model = "opencode-go/glm-5.3-flash"
+}
+
 // One ephemeral deny-all session per review. No user session is reused.
 final class OpenCodeReview: ReviewEngine {
     private static let variantLock = NSLock()
@@ -61,7 +65,7 @@ final class OpenCodeReview: ReviewEngine {
         guard let rules = session["permissions"] as? [[String: String]],
               rules.contains(where: { $0["action"] == "*" && $0["resource"] == "*" && $0["effect"] == "deny" }),
               (session["location"] as? [String: String])?["directory"] == workspace.path else { throw ReviewFailure.isolation }
-        let prompt = try ReviewPrompt.build(source: source, language: language, part: part, flagged: flagged)
+        let prompt = try ReviewPrompt.build(source: source, language: language, part: part, flagged: flagged, clarity: ReviewSettings.clarity)
         // Reviews need little thinking: "#low" cut answers from ~6-8 s to ~3 s on glm-5p3-flash.
         // Models without that variant fail fast (~0.15 s) and are remembered, then run as-is.
         let fast = model + "#low"

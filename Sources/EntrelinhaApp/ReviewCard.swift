@@ -14,13 +14,14 @@ enum ReviewStyle {
     static let edge = dynamic(0xD9D9DF, 0x474950)
     static let correction = dynamic(0xAB263B, 0xFF8292)
     static let improvement = dynamic(0x955000, 0xFFC078)
+    static let clarity = dynamic(0x2F6FBF, 0x7FB2FF)
     static let success = dynamic(0x207446, 0x82D6A6)
     static let neutralFill = dynamic(0xFFFFFF, 0x45474E)
     static let successFill = dynamic(0xE3F2E9, 0x2E4A3A)
     static let correctionHover = dynamic(0xFCE6EA, 0x45323A)
 
     // Wave for corrections: the category reads by shape, not color alone.
-    static func drawMark(x: CGFloat, width: CGFloat, y: CGFloat) {
+    static func drawMark(x: CGFloat, width: CGFloat, y: CGFloat, color: NSColor = ReviewStyle.correction) {
         let path = NSBezierPath()
         path.lineWidth = 1.8; path.lineCapStyle = .round; path.lineJoinStyle = .round
         let half: CGFloat = 3, amplitude: CGFloat = 2.2
@@ -33,7 +34,7 @@ enum ReviewStyle {
                        controlPoint2: NSPoint(x: cursor + step * 0.75, y: peak))
             cursor += step; up.toggle()
         }
-        ReviewStyle.correction.setStroke()
+        color.setStroke()
         path.stroke()
     }
     static func symbol(_ name: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor? = nil) -> NSImageView {
@@ -82,6 +83,8 @@ struct ReviewCardModel {
     }
     var tab: String
     var corrections: Int
+    var improvements: Int = 0
+    var showsClarity: Bool = false
     var body: Body
 }
 
@@ -205,11 +208,14 @@ enum ReviewCard {
     }
 
     private static func segmentedControl(_ model: ReviewCardModel, actions: ReviewCardActions) -> NSView {
-        let keys = ["correction", "rewrite"]
-        let labels = [
-            "\(L.t("Corrigir", "Correct"))  \(model.corrections)",
-            L.t("Reescrever", "Rewrite")
-        ]
+        var keys = ["correction"]
+        var labels = ["\(L.t("Corrigir", "Correct"))  \(model.corrections)"]
+        if model.showsClarity {
+            keys.append("improvement")
+            labels.append("\(L.t("Clareza", "Clarity"))  \(model.improvements)")
+        }
+        keys.append("rewrite")
+        labels.append(L.t("Reescrever", "Rewrite"))
         let control = CardSegments(labels: labels, trackingMode: .selectOne, target: nil, action: nil)
         control.target = control; control.action = #selector(CardSegments.invoke)
         control.segmentDistribution = .fillEqually
@@ -218,6 +224,9 @@ enum ReviewCard {
         control.selectedSegment = keys.firstIndex(of: model.tab) ?? 0
         control.setAccessibilityLabel(L.t("Tipo de sugestão", "Suggestion type"))
         control.setToolTip(L.t("\(model.corrections) correções", "\(model.corrections) corrections"), forSegment: 0)
+        if model.showsClarity {
+            control.setToolTip(L.t("\(model.improvements) sugestões de clareza", "\(model.improvements) clarity suggestions"), forSegment: 1)
+        }
         control.execute = { index in actions.selectTab(keys[index]) }
         return control
     }
@@ -231,10 +240,11 @@ enum ReviewCard {
         }
         switch model.body {
         case let .issue(issue, index, total, spelling, destination):
-            let tint = ReviewStyle.correction
+            let improvement = issue.category == .improvement
+            let tint = improvement ? ReviewStyle.clarity : ReviewStyle.correction
             let header = row([
-                ReviewStyle.symbol("exclamationmark.circle", size: 12, weight: .medium, color: tint),
-                label(L.t("Correção", "Correction"), size: 12, weight: .semibold, color: tint)
+                ReviewStyle.symbol(improvement ? "sparkles" : "exclamationmark.circle", size: 12, weight: .medium, color: tint),
+                label(improvement ? L.t("Clareza", "Clarity") : L.t("Correção", "Correction"), size: 12, weight: .semibold, color: tint)
             ], spacing: 6)
             if spelling {
                 header.addArrangedSubview(spacer())
@@ -250,7 +260,7 @@ enum ReviewCard {
             add(actionRow, after: 16)
             var footer: [NSView] = []
             if spelling { footer.append(link(L.t("Adicionar ao dicionário", "Add to dictionary"), actions.addToDictionary)) }
-            else if !destination.onDevice { footer.append(destinationLine(destination)) }
+            else if !destination.onDevice || improvement { footer.append(destinationLine(destination)) }
             footer.append(spacer())
             if total > 0 { footer.append(contentsOf: pager(index: index, total: total, actions: actions)) }
             let separator = NSBox(); separator.boxType = .separator

@@ -1,41 +1,39 @@
-# Entrelinha — direção visual
+# Entrelinha — visual direction
 
-Modo: operação. Refinamento de AppKit existente. Manter controles e cores semânticas do macOS, com temas herdados do sistema.
+Mode: operation. Refinement of existing AppKit. Keep native macOS controls and semantic colors, with themes inherited from the system.
 
-## Janela de Configurações — 30/11/2026
+## Settings window — current
 
-Janela fixa de 720 × 650, conteúdo sob a titlebar transparente, margem de 18 e raio de 14 nos cartões. Aparência segue o sistema por padrão, com override Claro/Escuro persistido.
+Fixed 720 × 650 window, content under a transparent titlebar, 18 pt margins, 10–16 pt radii. Appearance follows the system by default, with a persisted Light/Dark override.
 
-Hierarquia: cabeçalho com marca, chips de estado (acessibilidade e destino do texto) e o interruptor "Revisar ao digitar"; prévia de sublinhados; pipeline Onde → Motor → Privacidade → Visual, com um ponto animado sobre a linha; painel (drawer) com a página do nó selecionado; rodapé com Geral, Permissões e versão.
+Hierarchy: sidebar with Overview, Apps, Engine, Rules, Dictionary, Permissions and Privacy; each page has a title, sections and white rounded groups. Text on the left, values and switches on the right; systems switches, native popups and text fields.
 
-- Cada nó mostra o valor atual ("3 de 3 ativos", modelo, destino, tema). O selecionado ganha anel no ícone e título semibold.
-- Ícones: 14 símbolos de linha desenhados em AppKit a partir da mesma geometria SVG da prévia (`preview/modern.html`), traço 1.7, pontas e junções arredondadas. Ficam em `Sources/EntrelinhaApp/Icons.swift`.
-- Páginas com função real: Apps e sites (liga/desliga por app, persistido em `review.disabledApps`), Motor (OpenCode, executável, modelo, atualizar modelos, verificar serviço, salvar), Privacidade (destino do texto, limite de 4.000 caracteres, sem histórico), Aparência (Sistema/Claro/Escuro) e Permissões (status do macOS, verificar novamente, abrir Ajustes).
-- Ortografia por `NSSpellChecker` e RuleEngine PT/EN aparecem como planejados; nenhuma tela promete função inexistente.
-- Textos em PT/EN via `L.t`; corpo 12–13, títulos 17, caminhos em monoespaçada 10,5–11,5, espaçamento 8/10/14.
-- Cores: `windowBackgroundColor`, `textBackgroundColor`, `separatorColor`, `labelColor` e `secondaryLabelColor`. Marca em indigo/púrpura; sublinhados semânticos em vermelho, laranja e azul.
-- Evidência: `docs/evidence/settings-*.png`, gerada por `Entrelinha --render-settings <png> --page <p> [--dark|--light]`.
+- Overview: permission status, AI engine, language, appearance and a live underline preview.
+- Apps: validated, detected and user-added apps, each with a switch.
+- Engine: OpenCode, Apple Intelligence, an OpenAI-compatible endpoint or local only; availability and credentials live here. Keys are stored in the Keychain.
+- Rules: the six PT/EN rules with switches, plus the macOS spelling check and the LanguageTool toggle.
+- Dictionary: personal words and ignored suggestions (stored as hashes).
+- Permissions: status, three steps when off, and actions.
+- Privacy: where text goes, remote-engine rules, update-check toggle.
 
-### Histórico — configurações nativas até 27/10/2026
+Typography: system font, body 12–13, titles 24, section labels 13 semibold, monospaced paths at 11.5. Spacing on an 8 pt grid.
 
-Janela fixa de 680 × 540, margem 28, título de seção de 22 pontos semibold, corpo 13, detalhes 12. Fonte do sistema; caminhos em monoespaçada de 11–12. Espaçamento 8/14/18/20.
+Colors: `windowBackgroundColor`, `textBackgroundColor`, `separatorColor`, `labelColor` and `secondaryLabelColor`. Brand indigo/purple; semantic underlines in red (correction) and blue (clarity, when enabled).
 
-Hierarquia: título e contexto curto; abas Geral/OpenCode/Acessibilidade; informação de estado e ação Salvar. Estado da permissão combina texto e cor. A interface não promete revisão funcionando, offline validado ou credenciais testadas.
+Evidence: `docs/evidence/`, generated with `Entrelinha --render-settings <png> --page <p> [--dark|--light]` in debug builds.
 
-Idiomas: seguir sistema por padrão, override PT/EN imediato. IDs e caminhos não são traduzidos. Modelos carregam em background e preservam a seleção. Estados de carga, falha, vazio e sucesso disponíveis.
+## Review card — current
 
-## Prévia navegável — 27/10/2026
+A 420 pt contextual card anchored next to the underlined text, following the approved direction: correction label, struck-through original, corrected text, short explanation, Accept/Ignore, pager, and a footer with destination or dictionary action. Tabs: Correct, Rewrite, and Clarity when the setting is on. Buttons are drawn with the accent fill because the panel never becomes key.
 
-Superfície demonstrativa em `preview/index.html`, independente do app nativo. Mantém fonte do sistema, cores semânticas aproximadas, ícone existente e tons claro/escuro seguindo o sistema. Campo com sublinhados de 3px e painel lateral de correção/melhoria/reescrita; abaixo de 760px o painel passa para baixo do campo. Configurações demonstram Geral/OpenCode/Acessibilidade, com recursos futuros explicitamente identificados. Exemplos determinísticos PT/EN; nenhuma inferência, envio de texto ou alteração do app. Não representa geometria ou compatibilidade de integração real.
+Underlines are wavy for corrections and dashed for tentative local guesses; the badge is a 20 pt circle (red count, green check, spinner, or `!`).
 
-### Direção moderna — 30/11/2026
+A selection opens a selection card: the whole selected phrase struck through, the fully corrected phrase below, "Apply all" and "Rewrite".
 
-`preview/modern.html` consolida a direção aprovada: pipeline de etapas, drawer por etapa, chips de privacidade, prévia de sublinhados, ícones de linha e tema claro/escuro. As páginas de Ortografia, Regras e motores planejados (Apple Intelligence, Ollama, nuvem, endpoint custom) permanecem apenas na prévia até as fases correspondentes do roadmap.
+## Interactive previews
 
-### Painel contextual — referência aprovada em 27/10/2026
+`preview/index.html` and `preview/modern.html` remain deterministic design surfaces: fixed PT/EN examples, no model calls and no access to other apps. Modern.html consolidated the "quiet assistance" direction used by the card and the first pipeline Settings draft. The pipeline layout lives only in the preview; the shipped Settings uses the sidebar above.
 
-Prévia substitui painel lateral por popover junto ao trecho sublinhado, com original riscado e substituição destacada na mesma linha, Aceitar/Ignorar e ações Corrigir/Melhorar/Reescrever. Usar esta direção na futura integração nativa; comportamento e geometria reais ainda exigem validação. Tradução permanece fora do MVP.
+## History
 
-### App nativo — v0.0.6, 27/10/2026
-
-O `NativeReview` usa a mesma direção: card de 420 pontos ancorado no trecho, abas no topo, chip de categoria em vermelho/laranja, original riscado com substituição em verde, explicação de 12 pontos, Aceitar/Ignorar e Desfazer. Corpo rola acima de 320 pontos; card limitado a 520. Botão primário mantém preenchimento verde escuro nos dois temas. Capturas em `docs/evidence/`. Ainda não validado dentro do Aside: geometria de ancoragem, bordas de tela e primeiro clique sem ativar o app.
+The original 2026-10/11 Portuguese design notes are kept in [DESIGN.pt-BR.md](DESIGN.pt-BR.md). Superseded directions: side panel, orange "Improve" category, icon tiles drawn from SVG and the five-step Settings pipeline.

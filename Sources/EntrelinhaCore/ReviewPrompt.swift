@@ -17,13 +17,14 @@ public enum ReviewPrompt {
     }
 
     // `flagged`: words the on-device spell checker could not fix with confidence; sent as data, not instructions.
-    public static func parts(source: String, language: String, part: ReviewPart, flagged: [String] = []) throws -> Parts {
+    public static func parts(source: String, language: String, part: ReviewPart, flagged: [String] = [], clarity: Bool = false) throws -> Parts {
+        let category = clarity ? "correction or improvement" : "correction"
         let shape = part == .issues
-            ? #"{"issues":[{"prefix":"text immediately before the error","original":"exact substring to replace","suffix":"text immediately after the error","replacement":"corrected substring","category":"correction","explanation":"short explanation"}]}"#
-            : #"{"rewrites":[{"tone":"Clear","text":"full rewritten input"},{"tone":"Concise","text":"full rewritten input"},{"tone":"Professional","text":"full rewritten input"}]}"#
+            ? "{\"issues\":[{\"prefix\":\"text immediately before the error\",\"original\":\"exact substring to replace\",\"suffix\":\"text immediately after the error\",\"replacement\":\"corrected substring\",\"category\":\"\(category)\",\"explanation\":\"short explanation\"}]}"
+            : "{\"rewrites\":[{\"tone\":\"Clear\",\"text\":\"full rewritten input\"},{\"tone\":\"Concise\",\"text\":\"full rewritten input\"},{\"tone\":\"Professional\",\"text\":\"full rewritten input\"}]}"
         let task = part == .issues
             ? """
-            Fix spelling, grammar, agreement, punctuation. Report corrections only.
+            Fix spelling, grammar, agreement, punctuation. \(clarity ? "Offer optional clearer wording as improvement." : "Report corrections only.")
             Every original must be an exact substring of the input. prefix and suffix are exact copies of up to 40 characters next to original, enough to isolate one occurrence. If the occurrence cannot be isolated, omit that issue. Return at most 12 issues.
             """
             : "Return 3 distinct full rewrites of the input, each fixing its errors."
@@ -66,7 +67,7 @@ public enum ReviewPrompt {
         return name + " Replacements and rewrites keep the input's language even when labels use another language."
     }
 
-    public static func build(source: String, language: String, part: ReviewPart, flagged: [String] = []) throws -> String {
-        try parts(source: source, language: language, part: part, flagged: flagged).text
+    public static func build(source: String, language: String, part: ReviewPart, flagged: [String] = [], clarity: Bool = false) throws -> String {
+        try parts(source: source, language: language, part: part, flagged: flagged, clarity: clarity).text
     }
 }

@@ -3,6 +3,8 @@ extension Notification.Name {
     static let interfaceLanguageChanged = Notification.Name("Entrelinha.interfaceLanguageChanged")
     static let accessibilityChanged = Notification.Name("Entrelinha.accessibilityChanged")
     static let openSettings = Notification.Name("Entrelinha.openSettings")
+    static let updateAvailable = Notification.Name("Entrelinha.updateAvailable")
+    static let showOnboarding = Notification.Name("Entrelinha.showOnboarding")
 }
 enum L {
     // Test hooks set this for one launch; it is never saved, so the user's choice (or "system") survives.

@@ -16,6 +16,11 @@ A writing assistant for macOS that checks **Brazilian Portuguese and English** r
 - **Rewrites.** Get three alternatives (clear, concise, professional) for the whole text or a selection.
 - **Local first.** macOS spelling and Entrelinha's own PT/EN rules run on your Mac first, so suggestions appear in milliseconds. The AI engine then confirms or improves them.
 - **Your dictionary and ignore list.** Add words you use, or silence a suggestion for good.
+- **Keyboard-first.** Global shortcuts (⌃⌥E open, ⌃⌥R rewrite, ⌃⌥P pause) with a recorder in Settings; Return, Esc and arrows work inside the card.
+- **Pause and per-app control.** Pause for an hour or until tomorrow, disable the app in front, and switch apps on or off individually.
+- **LanguageTool (optional).** Extra deterministic rules, local or self-hosted, working alongside any engine.
+- **Clarity suggestions (optional).** Off by default; when enabled, the AI marks sentences that could read more clearly.
+- **Onboarding and launch at login.** A three-step first run, plus a launch-at-login toggle and an opt-in update check (off by default, version only).
 - **Bilingual interface.** The app's interface is in Portuguese or English.
 
 ## Engines
@@ -24,9 +29,9 @@ Choose an engine in **Settings → Engine** (Motor). Local spelling and rules al
 
 | Engine | Where text goes | Notes |
 |---|---|---|
-| **Apple Intelligence** | Stays on this Mac | macOS 26 or later, with Apple Intelligence on. Fields up to 2,500 characters. Fastest in our tests. |
+| **Apple Intelligence** | Stays on this Mac | macOS 26 or later, with Apple Intelligence on. Long fields are reviewed in chunks. Fastest in our tests. |
 | **OpenCode** | The provider you set up in [OpenCode](https://opencode.ai) | Uses the model chosen in Settings. |
-| **OpenAI-compatible API** | The server you set | Presets for OpenAI, OpenRouter, Groq, Ollama, and LM Studio, or a custom URL. Keys live in the macOS Keychain. |
+| **OpenAI-compatible API** | The server you set | Presets for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, OpenRouter, Groq, Ollama and LM Studio, or a custom URL. Keys live in the macOS Keychain. |
 | **Local only** | Stays on this Mac | Spelling and rules only, no AI. |
 
 <img src="docs/evidence/settings-engine-choice.png" alt="Settings, Engine page" width="560">
@@ -41,25 +46,33 @@ On 2026-12-08 we timed 48 review calls on short synthetic texts. Apple Intellige
 - There is no telemetry or analytics. Diagnostic logs record sizes and states, never your text.
 - API keys are stored only in the macOS Keychain. Remote servers must use HTTPS; plain HTTP is allowed only for `localhost`. Redirects are refused, so a key is never sent to another host.
 - You grant Accessibility access yourself in System Settings. The app cannot get around that.
+- The update check is off by default and never sends text: it asks GitHub only for the latest release tag.
 
 ## Getting started
 
-**Requirements:** macOS 14 or later, and Xcode command line tools with Swift 5.9 or later. Apple Intelligence also needs macOS 26 or later.
+**Requirements:** macOS 14 or later. Apple Intelligence needs macOS 26 on a Mac that supports it.
+
+### Install from Releases
+
+1. Download the `.dmg` from [Releases](https://github.com/marcusviniciusf/entrelinha/releases) and drag Entrelinha to Applications.
+2. The app is **not notarized** (there is no paid Apple Developer account). The first open is blocked: go to System Settings → Privacy & Security, find the Entrelinha notice, and click **Open Anyway**. On macOS 15 and later, Control-click → Open no longer bypasses this.
+3. Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Entrelinha.app`.
+4. Grant Accessibility: System Settings → Privacy & Security → Accessibility → turn on **Entrelinha**.
+5. Pick your apps and engine in Entrelinha → Settings.
+
+Each release publishes SHA-256 checksums. The code is open, so you can build and inspect it yourself instead of trusting the binary.
+
+### Build from source
 
 ```sh
 git clone https://github.com/marcusviniciusf/entrelinha.git
 cd entrelinha
-./scripts/bundle.sh          # builds and signs work/Entrelinha.app (ad hoc)
+./scripts/make-signing-identity.sh   # self-signed identity; keeps Accessibility across rebuilds
+./scripts/bundle.sh release
 open work/Entrelinha.app
 ```
 
-Then grant access:
-
-1. Open System Settings → Privacy & Security → Accessibility.
-2. Turn on **Entrelinha**.
-3. Pick your apps in Entrelinha's Settings → Apps.
-
-> **After a rebuild:** ad-hoc signing changes the app's identity, so macOS may keep the old entry and ignore the new build. Remove the old entry, add the app again, and restart Entrelinha. The Keychain may also ask again for permission to read a saved key.
+Without the self-signed identity, `bundle.sh` falls back to ad hoc signing, and macOS may keep the old Accessibility entry after a rebuild: remove it, add the app again, and restart Entrelinha. The Keychain may also ask again for a saved API key.
 
 ## Development
 
@@ -77,14 +90,16 @@ swift test
 | `preview/` | A standalone HTML preview of the interface with fixed examples. It calls no model. |
 | `docs/` | Roadmap, design, research, plans, and screenshots. |
 
-CI runs `swift build` and `swift test` on every push to `main` and on every pull request.
+CI runs a release build with warnings as errors, the tests, and a bundle signature check on `macos-26`, on every push to `main` and every pull request. Releases are built by the tag workflow and published as drafts.
 
 ## Documentation
 
 - [Roadmap](docs/ROADMAP.md): architecture, phases, and known issues.
-- [Product requirements](PRD.md): scope and interaction rules, in Portuguese.
-- [Design](DESIGN.md): visual direction, in Portuguese.
-- [Status](docs/STATUS.md): the latest verified state, in Portuguese.
+- [Product requirements](PRD.md): scope and interaction rules (Portuguese original: [PRD.pt-BR.md](PRD.pt-BR.md)).
+- [Design](DESIGN.md): visual direction (Portuguese original: [DESIGN.pt-BR.md](DESIGN.pt-BR.md)).
+- [Status](docs/STATUS.md): the latest verified state.
+- [Backlog](docs/BACKLOG.md): open items inherited from the personal backlog.
+- [Compatibility](docs/COMPATIBILITY.md): per-app verification status.
 - [Contributing](CONTRIBUTING.md).
 
 ## License

@@ -43,7 +43,7 @@ final class OpenAICompatibleReview: ReviewEngine {
     }
 
     func review(_ source: String, language: String, part: ReviewPart, flagged: [String]) throws -> ReviewResponse {
-        let parts = try ReviewPrompt.parts(source: source, language: language, part: part, flagged: flagged)
+        let parts = try ReviewPrompt.parts(source: source, language: language, part: part, flagged: flagged, clarity: ReviewSettings.clarity)
         var jsonMode = true
         while true {
             let (status, data) = try request(parts: parts, jsonMode: jsonMode)

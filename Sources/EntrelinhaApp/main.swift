@@ -7,6 +7,11 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var accessItem: NSMenuItem!
     var menuOpened = false
     var reviewItem: NSMenuItem!
+    var updateItem: NSMenuItem?
+    var updateURL: URL?
+    var pauseItems: [NSMenuItem] = []
+    var resumeItem: NSMenuItem?
+    var disableItem: NSMenuItem?
     lazy var settings = SettingsController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -24,17 +29,30 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PermissionMonitor.shared.start()
         // "Check while typing" survives relaunches; on by default.
         let savedReview = UserDefaults.standard.object(forKey: "review.enabled") as? Bool ?? true
-        NativeReview.shared.setEnabled(CommandLine.arguments.contains("--review-on") || savedReview)
+        #if DEBUG
+        let forcedReview = CommandLine.arguments.contains("--review-on")
+        #else
+        let forcedReview = false
+        #endif
+        NativeReview.shared.setEnabled(forcedReview || savedReview)
+        NotificationCenter.default.addObserver(self, selector: #selector(openSettingsPage), name: .openSettings, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshUpdate), name: .updateAvailable, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(showOnboarding), name: .showOnboarding, object: nil)
+        #if DEBUG
         if let index = CommandLine.arguments.firstIndex(of: "--engine"), CommandLine.arguments.count > index + 1 {
             EngineSelection.override = CommandLine.arguments[index + 1]
         }
-        NotificationCenter.default.addObserver(self, selector: #selector(openSettingsPage), name: .openSettings, object: nil)
         if CommandLine.arguments.contains("--open-popover") { NativeReview.shared.autoOpenPopover = true }
+        // Asks macOS to list Entrelinha under Accessibility, as the "Allow access" button does.
+        if CommandLine.arguments.contains("--request-access") { PermissionMonitor.shared.request() }
         if CommandLine.arguments.contains("--select-fix") { NativeReview.shared.autoSelectionFix = true }
         if CommandLine.arguments.contains("--select-fix-apply") { NativeReview.shared.autoSelectionFix = true; NativeReview.shared.autoAccept = true }
         if CommandLine.arguments.contains("--accept-first") { NativeReview.shared.autoOpenPopover = true; NativeReview.shared.autoAccept = true }
+        #endif
+        Shortcuts.register()
         buildMenus()
-        settings.show()
+        UpdateChecker.shared.checkIfDue()
+        if UserDefaults.standard.bool(forKey: "onboarding.completed") { settings.show() } else { OnboardingController.shared.show() }
         DispatchQueue.main.async { self.recordOwnMenuState() }
     }
     @objc func buildMenus() {
@@ -52,6 +70,19 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reviewItem = NSMenuItem(title: L.t("Revisar ao digitar", "Check while typing"), action: #selector(toggleReview), keyEquivalent: "")
         reviewItem.target = self; menu.addItem(reviewItem)
         accessItem = NSMenuItem(title: "", action: #selector(requestAccess), keyEquivalent: ""); accessItem.target = self; menu.addItem(accessItem)
+        let update = NSMenuItem(title: "", action: #selector(openUpdate), keyEquivalent: "")
+        update.target = self; update.isHidden = true; updateItem = update; menu.addItem(update)
+        menu.addItem(.separator())
+        pauseItems = [
+            NSMenuItem(title: L.t("Pausar por 1 hora", "Pause for 1 hour"), action: #selector(pauseHour), keyEquivalent: ""),
+            NSMenuItem(title: L.t("Pausar até amanhã", "Pause until tomorrow"), action: #selector(pauseTomorrow), keyEquivalent: "")
+        ]
+        for item in pauseItems { item.target = self; menu.addItem(item) }
+        let resume = NSMenuItem(title: L.t("Retomar", "Resume"), action: #selector(resumeReview), keyEquivalent: "")
+        resume.target = self; resume.isHidden = true; resumeItem = resume; menu.addItem(resume)
+        let disable = NSMenuItem(title: "", action: #selector(disableFrontApp), keyEquivalent: "")
+        disable.target = self; disableItem = disable; menu.addItem(disable)
+        menu.addItem(.separator())
         menu.addItem(.separator())
         let settingsItem = NSMenuItem(title: L.t("Ajustes…", "Settings…"), action: #selector(showWindow), keyEquivalent: ",")
         settingsItem.target = self; menu.addItem(settingsItem)
@@ -67,19 +98,45 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recordOwnMenuState()
     }
     @objc func toggleReview() { NativeReview.shared.setEnabled(!NativeReview.shared.isEnabled) }
-    @objc func refreshReview() { reviewItem?.state = NativeReview.shared.isEnabled ? .on : .off; recordOwnMenuState() }
+    @objc func pauseHour() { NativeReview.shared.pause(for: 3_600); refreshPause() }
+    @objc func pauseTomorrow() { NativeReview.shared.pauseUntilTomorrow(); refreshPause() }
+    @objc func resumeReview() { NativeReview.shared.resume(); refreshPause() }
+    @objc func disableFrontApp() {
+        if let bundle = NSWorkspace.shared.frontmostApplication?.bundleIdentifier { NativeReview.shared.setAppEnabled(bundle, false) }
+        refreshPause()
+    }
+    func refreshPause() {
+        let paused = NativeReview.shared.isPaused
+        for item in pauseItems { item.isHidden = paused }
+        resumeItem?.isHidden = !paused
+        statusItem.button?.alphaValue = paused ? 0.4 : 1
+        if let front = NSWorkspace.shared.frontmostApplication {
+            disableItem?.title = L.t("Desativar em \(front.localizedName ?? "app")", "Disable in \(front.localizedName ?? "app")")
+        }
+        recordOwnMenuState()
+    }
+    @objc func refreshUpdate() {
+        guard let release = UpdateChecker.shared.available else { return }
+        updateItem?.title = L.t("Atualização disponível: \(release.tag)", "Update available: \(release.tag)")
+        updateItem?.isHidden = false
+        updateURL = release.url
+        recordOwnMenuState()
+    }
+    @objc func openUpdate() { if let updateURL { NSWorkspace.shared.open(updateURL) } }
+    @objc func refreshReview() { reviewItem?.state = NativeReview.shared.isEnabled ? .on : .off; refreshPause() }
     @objc func showWindow() { settings.show() }
     @objc func openSettingsPage(_ note: Notification) { settings.show(page: note.object as? String ?? "overview") }
+    @objc func showOnboarding() { OnboardingController.shared.show() }
     @objc func openPermissions() { PermissionMonitor.shared.openSettings() }
     @objc func requestAccess() { PermissionMonitor.shared.trusted ? PermissionMonitor.shared.openSettings() : PermissionMonitor.shared.request() }
     @objc func showStatusMenu() { DispatchQueue.main.async { self.statusItem.button?.performClick(nil) } }
-    func menuWillOpen(_ menu: NSMenu) { menuOpened = true; PermissionMonitor.shared.refresh(); refreshAccess() }
+    func menuWillOpen(_ menu: NSMenu) { menuOpened = true; PermissionMonitor.shared.refresh(); refreshAccess(); refreshPause() }
     func recordOwnMenuState() {
         let state: [String: Any] = ["name": "Entrelinha", "statusItemVisible": statusItem.isVisible,
                                   "buttonWindowVisible": statusItem.button?.window?.isVisible ?? false,
                                   "menuOpened": menuOpened, "accessibilityTrusted": PermissionMonitor.shared.trusted,
                                   "interfaceLanguage": L.language, "languagePreference": L.selection,
-                                  "reviewState": NativeReview.shared.state, "reviewEnabled": NativeReview.shared.isEnabled,
+                                  "reviewState": NativeReview.shared.state.rawValue, "reviewEnabled": NativeReview.shared.isEnabled,
                                   "reviewDiagnostics": NativeReview.shared.diagnostics]
         let target = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("entrelinha-ui-state.json")
         if let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) { try? data.write(to: target, options: .atomic) }
@@ -89,6 +146,7 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 let app = NSApplication.shared
+#if DEBUG
 if let index = CommandLine.arguments.firstIndex(of: "--render-popover") {
     let path = CommandLine.arguments.count > index + 1 ? CommandLine.arguments[index + 1] : "work/popover-sample.png"
     let tab = CommandLine.arguments.firstIndex(of: "--tab").flatMap { CommandLine.arguments.count > $0 + 1 ? CommandLine.arguments[$0 + 1] : nil } ?? "correction"
@@ -155,9 +213,11 @@ if let index = CommandLine.arguments.firstIndex(of: "--review-once"), CommandLin
         exit(1)
     }
 }
+#endif
 let delegate = EntrelinhaApp()
 app.delegate = delegate
 app.setActivationPolicy(.regular)
+#if DEBUG
 // Diagnostic: `--probe <bundle-id> <file>` dumps the focused element's structure and text geometry. Never reads text.
 if let index = CommandLine.arguments.firstIndex(of: "--probe"), CommandLine.arguments.count > index + 2 {
     let bundle = CommandLine.arguments[index + 1], out = CommandLine.arguments[index + 2]
@@ -244,6 +304,7 @@ if let index = CommandLine.arguments.firstIndex(of: "--probe"), CommandLine.argu
     try? lines.joined(separator: "\n").write(toFile: out, atomically: true, encoding: .utf8)
     exit(0)
 }
+#endif
 
 app.run()
 

@@ -63,7 +63,7 @@ final class AppleIntelligenceReview: ReviewEngine {
     @available(macOS 26.0, *)
     private func generate(source: String, language: String, part: ReviewPart, flagged: [String]) throws -> ReviewResponse {
         guard SystemLanguageModel.default.isAvailable else { throw ReviewFailure.provider }
-        guard source.utf16.count <= 2500 else { throw ReviewFailure.provider }
+        guard source.utf16.count <= 4000 else { throw ReviewFailure.provider }
         let parts = try ReviewPrompt.parts(source: source, language: language, part: part, flagged: flagged)
         let box = Box()
         let semaphore = DispatchSemaphore(value: 0)
@@ -75,23 +75,35 @@ final class AppleIntelligenceReview: ReviewEngine {
                 switch part {
                 case .issues:
                     // The model fixes text well but reports spans badly; spans come from a word diff.
-                    // Greedy sampling: the same text always gets the same corrections.
-                    let corrected = try await session.respond(to: parts.input, generating: GeneratedCorrection.self,
-                                                              options: GenerationOptions(samplingMode: .greedy)).content.corrected
+                    // Long fields go chunk by chunk, and each chunk is diffed against its own part of the source,
+                    // so a chunk seam or a dropped sentence never turns into a "fix".
                     let why = language == "pt" ? "Ortografia ou gramática." : "Spelling or grammar."
-                    var issues = CorrectionDiff.issues(original: source, corrected: corrected, explanation: why)
-                    // The full review often keeps a lone typo as a name ("wong" -> "Wong"). A short call on the
-                    // original text fixes only the flagged words; only changes to those words are kept.
+                    let whole = NSRange(location: 0, length: (source as NSString).length)
+                    let pieces = whole.length > 2500 ? TextChunker.chunks(source, limit: 2000) : [(range: whole, text: source)]
                     let key = { (word: String) in word.trimmingCharacters(in: .punctuationCharacters).lowercased() }
-                    let kept = Set(corrected.split(whereSeparator: \.isWhitespace).map { key(String($0)) })
-                    let unresolved = flagged.filter { kept.contains(key($0)) }
-                    if !unresolved.isEmpty, let focused = try? await Self.fixFlagged(source, words: unresolved) {
-                        let targets = Set(unresolved.map(key))
-                        let extra = CorrectionDiff.issues(original: source, corrected: focused, explanation: why)
-                            .filter { targets.contains(key($0.original)) && key($0.replacement) != key($0.original) }
-                        issues = issues.filter { issue in !extra.contains { $0.original == issue.original && $0.prefix == issue.prefix } } + extra
+                    var issues: [ReviewIssue] = []
+                    for piece in pieces {
+                        let words = Set(piece.text.split(whereSeparator: \.isWhitespace).map { key(String($0)) })
+                        let pieceFlagged = flagged.filter { words.contains(key($0)) }
+                        let pieceParts = pieces.count == 1 ? parts
+                            : try ReviewPrompt.parts(source: piece.text, language: language, part: .issues, flagged: pieceFlagged)
+                        let corrected = try await LanguageModelSession(instructions: pieceParts.instructions)
+                            .respond(to: pieceParts.input, generating: GeneratedCorrection.self,
+                                     options: GenerationOptions(samplingMode: .greedy)).content.corrected
+                        var found = CorrectionDiff.issues(source: source, within: piece.range, corrected: corrected, explanation: why)
+                        // The full review often keeps a lone typo as a name ("wong" -> "Wong"). A short call on the
+                        // original text fixes only the flagged words; only changes to those words are kept.
+                        let kept = Set(corrected.split(whereSeparator: \.isWhitespace).map { key(String($0)) })
+                        let unresolved = pieceFlagged.filter { kept.contains(key($0)) }
+                        if !unresolved.isEmpty, let focused = try? await Self.fixFlagged(piece.text, words: unresolved) {
+                            let targets = Set(unresolved.map(key))
+                            let extra = CorrectionDiff.issues(source: source, within: piece.range, corrected: focused, explanation: why)
+                                .filter { targets.contains(key($0.original)) && key($0.replacement) != key($0.original) }
+                            found = found.filter { issue in !extra.contains { $0.original == issue.original && $0.prefix == issue.prefix } } + extra
+                        }
+                        issues += found
                     }
-                    result = ReviewResponse(issues: issues, rewrites: [])
+                    result = ReviewResponse(issues: Array(issues.prefix(12)), rewrites: [])
                 case .rewrites:
                     let found = try await session.respond(to: parts.input, generating: GeneratedRewrites.self).content
                     result = ReviewResponse(issues: [], rewrites: found.rewrites.map { RewriteOption(tone: $0.tone, text: $0.text) })

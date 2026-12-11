@@ -137,8 +137,8 @@ Existe uma prévia HTML interativa com exemplos determinísticos em inglês e po
 
 Arquivos atuais:
 
-- `/Users/marcusvinicius/Documents/Codex/2026-10-23/ex/outputs/previa.html`
-- `/Users/marcusvinicius/Documents/Codex/2026-10-23/ex/outputs/inspecao.md`
+- `docs/archive/original-preview/previa.html`
+- `docs/archive/original-preview/inspecao.md`
 
 A prévia não se conecta ao OpenCode, não corrige textos arbitrários com IA e não atua sobre campos de outros aplicativos.
 

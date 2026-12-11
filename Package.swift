@@ -8,9 +8,15 @@ let package = Package(
         .executable(name: "Entrelinha", targets: ["EntrelinhaApp"]),
         .library(name: "EntrelinhaCore", targets: ["EntrelinhaCore"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sindresorhus/KeyboardShortcuts", from: "3.0.0"),
+    ],
     targets: [
         .target(name: "EntrelinhaCore"),
-        .executableTarget(name: "EntrelinhaApp", dependencies: ["EntrelinhaCore"]),
+        .executableTarget(name: "EntrelinhaApp", dependencies: [
+            "EntrelinhaCore",
+            .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"),
+        ]),
         .testTarget(name: "EntrelinhaCoreTests", dependencies: ["EntrelinhaCore"]),
     ]
 )

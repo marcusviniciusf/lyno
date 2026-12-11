@@ -61,11 +61,11 @@ final class IgnoreListTests: XCTestCase {
 
 final class PersonalDictionaryTests: XCTestCase {
     func testMatchingIsCaseInsensitive() {
-        let dictionary = PersonalDictionary(words: ["Veho"])
+        let dictionary = PersonalDictionary(words: ["Acme"])
 
-        XCTAssertTrue(dictionary.contains("veho"))
-        XCTAssertTrue(dictionary.contains("VEHO"))
-        XCTAssertTrue(dictionary.contains("Veho"))
+        XCTAssertTrue(dictionary.contains("acme"))
+        XCTAssertTrue(dictionary.contains("ACME"))
+        XCTAssertTrue(dictionary.contains("Acme"))
         XCTAssertFalse(dictionary.contains("Vero"))
     }
 
@@ -80,17 +80,17 @@ final class PersonalDictionaryTests: XCTestCase {
 
     func testStorageNormalizesAndSorts() {
         var dictionary = PersonalDictionary()
-        dictionary.add("  Veho ")
+        dictionary.add("  Acme ")
         dictionary.add("expo")
 
-        XCTAssertEqual(dictionary.storage, ["expo", "veho"])
+        XCTAssertEqual(dictionary.storage, ["acme", "expo"])
     }
 
     func testRemove() {
-        var dictionary = PersonalDictionary(words: ["Veho"])
-        dictionary.remove("VEHO")
+        var dictionary = PersonalDictionary(words: ["Acme"])
+        dictionary.remove("ACME")
 
-        XCTAssertFalse(dictionary.contains("Veho"))
+        XCTAssertFalse(dictionary.contains("Acme"))
         XCTAssertTrue(dictionary.storage.isEmpty)
     }
 }
