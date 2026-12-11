@@ -540,12 +540,22 @@
     {
       "id": "ENT-030",
       "title": "Sincronizar main com origin/main",
-      "description": "Buscar e integrar em fast-forward as alterações disponíveis em origin/main. Critério: branch main sem divergência de conteúdo e HEAD sincronizado ao upstream, preservando alterações locais.",
-      "status": "in_progress",
+      "description": "Integrar todos os commits disponíveis em origin/main na branch main sem perder alterações locais. Aceite: origin/main é ancestral de main, commits remotos foram integrados, task/backlog local preservado conforme as instruções compartilhadas e working tree limpa após registrar evidências; sem push.",
+      "status": "completed",
       "priority": "low",
       "phase": "A",
       "created_at": "2026-12-11",
-      "updated_at": "2026-12-11"
+      "updated_at": "2026-12-11",
+      "history": [
+        {
+          "at": "2026-12-11",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "Fetched origin/main: c65611b -> 1221a67 (9 commits). Integrated origin/main into main with one resolved delete/modify conflict, retaining tasks/entrelinha/tasks.json because the shared project rules require the tasks CLI. No unresolved paths; tasks check passed. No push or code tests/builds run."
+        }
+      ],
+      "completed_at": "2026-12-11",
+      "evidence": "Fetched origin/main: c65611b -> 1221a67 (9 commits). Integrated origin/main into main with one resolved delete/modify conflict, retaining tasks/entrelinha/tasks.json because the shared project rules require the tasks CLI. No unresolved paths; tasks check passed. No push or code tests/builds run."
     }
   ],
   "schema_version": 1

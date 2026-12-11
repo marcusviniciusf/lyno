@@ -1,0 +1,44 @@
+name: App compatibility
+description: Report how Entrelinha behaves in a specific app or editor
+title: "[Compatibility]: "
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: Verified reports help fill docs/COMPATIBILITY.md. Use synthetic text only.
+  - type: input
+    id: app
+    attributes:
+      label: App or site
+    validations:
+      required: true
+  - type: input
+    id: bundle
+    attributes:
+      label: Bundle id or URL
+      placeholder: "com.apple.TextEdit"
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: Underlines appear on the right text
+        - label: Card opens next to the text
+        - label: Apply changes the text
+        - label: Selection card fixes a whole phrase
+        - label: Undo restores the original text
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: Verdict
+      options:
+        - Validated
+        - Limited
+        - Incompatible
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Geometry, scroll, zoom, IME, rich text or anything that differs from a plain field.

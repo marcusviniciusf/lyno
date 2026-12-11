@@ -1,280 +1,269 @@
 # PRD — Entrelinha
 
-Versão: 0.5 · 26/10/2026
-Status: requisitos consolidados; protótipo nativo em validação
-Nome do produto: Entrelinha
+Version: 0.5 · 2026-10-26 (English translation, 2026-12-10)
+Status: consolidated requirements; native prototype in validation
+Product name: Entrelinha
 
-## 1. Visão
+## 1. Vision
 
-Criar um assistente pessoal de escrita para macOS, com correções em inglês e português brasileiro diretamente nos campos dos aplicativos e do navegador. A experiência desejada é próxima do Grammarly: sublinhar trechos, apresentar sugestões próximas ao texto e aplicar mudanças sob controle do usuário.
+Build a personal writing assistant for macOS that corrects English and Brazilian Portuguese directly in the fields of apps and the browser. The experience should be close to Grammarly: underline the text, show suggestions next to it, and apply changes under the user's control.
 
-Primeira versão: usar o OpenCode existente no Mac e permitir escolher o modelo. Provedores diretos por API key e modelos locais opcionais são evoluções posteriores, sem bloquear a primeira entrega.
+The first version runs on any of the supported engines: Apple Intelligence on device, an OpenAI-compatible endpoint, OpenCode, or local rules only. Direct API keys and local models are supported evolutions, not blockers for the first release.
 
-O produto começa para uso pessoal. Existe possibilidade de abrir o código futuramente; publicação e licença permanecem indefinidas.
+The product starts as personal use and the code is open under the MIT license. Publishing the repository happens once no personal data remains in the history.
 
-## 2. Problema
+## 2. Problem
 
-Corrigir texto em uma ferramenta separada exige copiar, colar e voltar ao aplicativo original. O objetivo é revisar a escrita no lugar onde ela acontece, preservando contexto, tom e fluxo de trabalho.
+Correcting text in a separate tool means copying, pasting and returning to the original app. The goal is to review writing where it happens, preserving context, tone and flow.
 
-## 3. Usuário e contexto
+## 3. User and context
 
-- Usuário inicial: o próprio autor do projeto.
-- Sistema inicial: macOS.
-- Ambientes desejados: aplicativos do Mac e páginas no navegador.
-- Idiomas: inglês e português brasileiro, inclusive alternância entre os dois.
-- Ambientes prioritários: Aside, WhatsApp e ZapFast; aceitação individual por campo/editor.
+- Initial user: the project author.
+- Initial system: macOS.
+- Desired environments: Mac apps and browser pages.
+- Languages: English and Brazilian Portuguese, including switching between them.
+- Priority environments: TextEdit, Slack and Chrome contenteditable; individual acceptance per field/editor.
 
-## 4. Decisões confirmadas
+## 4. Confirmed decisions
 
-- A experiência deve se aproximar do Grammarly nos apps e no navegador.
-- A interação principal acontece sobre o campo real de escrita.
-- O usuário poderá configurar API key e escolher provedor e modelo.
-- OpenCode é a conexão do primeiro recorte; outras conexões permanecem futuras.
-- Uso pessoal primeiro; possível open source depois.
-- Há protótipo nativo implementado por pedidos anteriores; falta aceite no campo real. Esta revisão atualiza planejamento, sem implementar recursos, instalar dependências ou publicar.
+- The experience should be close to Grammarly in apps and the browser.
+- The main interaction happens on the real writing field.
+- The user can choose an engine, provider and model; API keys live in the Keychain.
+- Engines: OpenCode, Apple Intelligence (on-device) and any OpenAI-compatible endpoint.
+- Local-only mode exists when no engine is configured: spelling and rules keep working.
+- Personal use first; open source now in scope.
+- A native prototype exists and has passed backend and integration checks; full acceptance in the field remains task-specific.
 
-## 5. Experiência desejada
+## 5. Desired experience
 
-1. O usuário escreve normalmente em um campo compatível.
-2. Após uma breve pausa, a ferramenta analisa o trecho alterado.
-3. Possíveis erros aparecem sublinhados, sem deslocar o texto.
-4. Ao clicar no trecho ou usar navegação por teclado, o usuário vê a correção e uma explicação curta.
-5. O usuário aplica ou ignora a sugestão.
-6. A alteração mantém a formatação e permite desfazer.
-7. Ao continuar digitando, sugestões desatualizadas são descartadas.
+1. The user types normally in a supported field.
+2. After a brief pause, the tool analyzes the changed text.
+3. Possible errors appear underlined without shifting the text.
+4. Clicking the text, hovering, or using keyboard navigation shows the correction and a short explanation.
+5. The user applies or ignores the suggestion.
+6. The change keeps formatting and can be undone.
+7. While typing continues, stale suggestions are discarded.
 
-A referência enviada pelo usuário mostra texto sublinhado no próprio campo. Um editor separado pode servir para testes, mas não representa a experiência principal do produto.
+The reference shows underlined text in the field itself. A separate editor may serve for tests but does not represent the main product experience.
 
-## 6. Escopo funcional proposto
+## 6. Proposed functional scope
 
-### Correção
+### Correction
 
-- Identificar ortografia, gramática, concordância e pontuação em inglês e português brasileiro.
-- Preservar significado e tom; evitar reescrever desnecessariamente.
-- Tratar clareza e estilo como sugestões opcionais, separadas de correções.
-- Permitir seleção manual de idioma quando a detecção automática falhar.
-- Lidar com nomes próprios, termos técnicos, URLs e trechos de código sem alterações indevidas.
-- Representar sugestões com trecho original, substituição, categoria e explicação curta.
+- Identify spelling, grammar, agreement and punctuation in English and Brazilian Portuguese.
+- Preserve meaning and tone; avoid unnecessary rewriting.
+- Keep clarity and style as optional suggestions, separate from corrections.
+- Allow manual language selection when automatic detection fails.
+- Handle names, technical terms, URLs and code without unwanted changes.
+- Represent suggestions with original text, replacement, category and a short explanation.
 
-### Interação
+### Interaction
 
-- Sublinhar trechos e abrir um painel compacto próximo ao erro.
-- Aplicar ou ignorar cada sugestão.
-- Desfazer uma correção.
-- Indicar análise em andamento, indisponibilidade e ausência de sugestões.
-- Não apresentar falha de análise como texto correto.
-- Permitir pausar a revisão e desativar por aplicativo ou site.
-- Oferecer operação por teclado, foco visível e informação além da cor.
+- Underline text and open a compact card next to the issue.
+- Apply or ignore each suggestion.
+- Undo a correction.
+- Show analysis in progress, unavailability and no suggestions.
+- Never present an analysis failure as correct text.
+- Allow pausing review and disabling review per app or site.
+- Offer keyboard operation, visible focus and information beyond color.
 
-### Integração com o campo
+### Field integration
 
-- Ler apenas o contexto necessário do campo ativo e permitido.
-- Preservar cursor, seleção, quebras de linha e formatação ao corrigir.
-- Acompanhar rolagem, redimensionamento e quebra de linhas ao posicionar os sublinhados.
-- Suspender análise durante composição de caracteres e retomar após sua conclusão.
-- Não interceptar atalhos essenciais do aplicativo.
-- Reconhecer campos incompatíveis e informar a limitação.
+- Read only the necessary context of the active, allowed field.
+- Preserve cursor, selection, line breaks and formatting when correcting.
+- Track scrolling, resizing and line wrapping when placing underlines.
+- Suspend analysis during character composition and resume after it.
+- Do not intercept essential app shortcuts.
+- Recognize incompatible fields and report the limitation.
 
-## 7. Arquitetura candidata — não validada
+## 7. Candidate architecture — not validated
 
-### Aplicativo macOS
+### macOS app
 
-Componente responsável por preferências, permissões, integração com campos nativos e apresentação das sugestões. Investigar APIs de acessibilidade e sua capacidade real de leitura, localização e substituição em cada editor. Não assumir compatibilidade universal.
+Component responsible for preferences, permissions, native field integration and suggestion presentation. Investigate accessibility APIs and their real ability to read, locate and replace text in each editor. Do not assume universal compatibility.
 
-### Extensão de navegador
+### Browser extension
 
-Componente responsável por integração com campos e editores das páginas. Compartilha o formato de sugestões e as preferências com o aplicativo quando viável. Aside é o navegador inicial. Extensão é uma alternativa técnica condicionada às limitações demonstradas da integração nativa; não é requisito obrigatório por si só.
+Conditional component for page fields and editors. Shares the suggestion format and preferences with the app when feasible. A browser extension is a technical alternative conditioned on demonstrated limitations of the native integration; it is not a requirement by itself.
 
-### Adaptadores de provedores e OpenCode
+### Provider adapters and OpenCode
 
-Camada comum entre as interfaces e os motores de revisão. Deve suportar provedores diretos por API key, endpoints compatíveis e OpenCode, validando respostas em um contrato único de sugestões. Investigar a interface suportada pela versão instalada do OpenCode antes de escolher CLI, serviço ou SDK. OpenCode é o primeiro adaptador; provedores diretos ficam para evolução posterior.
+Common layer between interfaces and review engines. Supports direct providers, compatible endpoints and OpenCode, validating responses in one suggestion contract. The corrector must run in an isolated context, without executing commands or modifying files from reviewed text. Field content is data for review, never an operational instruction.
 
-O corretor deve operar em contexto isolado de tarefas de programação, sem executar comandos ou modificar arquivos a partir do texto revisado. Conteúdo do campo é dado para revisão, nunca instrução operacional.
+### Suggestion control
 
-### Controle das sugestões
+Each analysis is tied to the exact text version sent. Before applying a correction, confirm that the original text is still at the expected position. Discard old responses, use a consistent convention for text positions, and test accents and emoji.
 
-Cada análise deve estar associada à versão exata do texto enviada. Antes de aplicar uma correção, conferir se o trecho original permanece no local esperado. Descartar respostas antigas, definir uma convenção consistente para posições no texto e testar acentos e emojis.
+## 8. Privacy and control
 
-## 8. Privacidade e controle
+- Never read or analyze password fields.
+- Allow blocking apps, sites and sensitive fields.
+- Do not store text or review history by default.
+- Avoid personal text in diagnostic logs.
+- Explain which provider and model receive the text.
+- OpenCode running locally does not mean local processing: a remote model can send content off the Mac.
+- Never send text unless the integration is enabled by the user.
 
-- Não ler nem analisar campos de senha.
-- Permitir bloquear aplicativos, sites e campos sensíveis.
-- Não armazenar textos ou histórico de revisão por padrão.
-- Evitar incluir texto pessoal em logs de diagnóstico.
-- Explicar qual provedor e modelo recebem o texto.
-- OpenCode local não implica processamento local: um modelo remoto pode enviar o conteúdo para fora do Mac.
-- Nunca enviar texto sem que a integração esteja habilitada pelo usuário.
+## 9. Performance and quality
 
-## 9. Desempenho e qualidade
+Numeric limits are defined after measurement with each engine.
 
-Os limites numéricos serão definidos após medições com o OpenCode instalado.
+- Typing stays fluid during analysis.
+- Batch changes after a pause; never one call per keystroke.
+- Cancel or discard stale analyses.
+- Bound concurrency, context size and repeated calls.
+- Measure latency, cost, response validity and inappropriate-suggestion rate in both languages.
+- Keep the interface responsive when the engine is unavailable.
 
-- A digitação deve continuar fluida durante a análise.
-- Agrupar alterações após uma pausa, sem uma chamada por tecla.
-- Cancelar ou desconsiderar análises obsoletas.
-- Limitar concorrência, tamanho de contexto e repetição de chamadas.
-- Medir latência, custo, validade das respostas e taxa de sugestões inadequadas nos dois idiomas.
-- Manter a interface responsiva quando o OpenCode estiver indisponível.
+## 10. Proposed first usable slice
 
-## 10. Recorte proposto para o primeiro produto utilizável
+Validate the complete flow in a synthetic field first. Deliver PT/EN inline suggestions, up to three rewrite alternatives, apply, ignore and undo. Record each environment as validated, limited or incompatible; do not extend a browser result to the apps.
 
-Validar primeiro o fluxo completo em campo sintético no Aside. Depois validar WhatsApp e ZapFast separadamente. Entregar sugestões inline PT/EN, melhorias, até três alternativas de reescrita, aplicar, ignorar e desfazer. Registrar cada ambiente como validado, limitado ou incompatível; não extrapolar o resultado do navegador para os apps.
+The slice is an initial delivery proposal. The final goal still includes apps and browser. Rich editors enter as compatibility tests allow, with no promise of general coverage.
 
-Esse recorte é uma proposta de entrega inicial. O objetivo final continua incluindo apps e navegador. Editores ricos entram conforme os testes de compatibilidade, sem promessa de cobertura geral.
+## 11. Out of the first slice
 
-## 11. Fora do primeiro recorte
+- Windows, Linux and mobile.
+- Cross-device sync, accounts and collaboration.
+- Monetization, extension store and public distribution*.
+- Plagiarism and AI-generated-text detection.
+- Translation and automatic long-form generation.
+- Automatic changes without user acceptance.
+- Copying Grammarly code, visual assets or proprietary services.
 
-- Windows, Linux e dispositivos móveis.
-- Sincronização entre dispositivos, contas e colaboração.
-- Monetização, loja de extensões e distribuição pública.
-- Detecção de plágio e de texto gerado por IA.
-- Tradução e geração automática de textos longos.
-- Mudanças automáticas sem aceitação do usuário.
-- Reprodução de código, recursos visuais ou serviços proprietários do Grammarly.
+\* The open-source release is now in scope; commercial distribution remains out.
 
-## 12. Estado atual e evidência
+## 12. Current state and evidence
 
-Existe uma prévia HTML interativa com exemplos determinísticos em inglês e português. Permite aplicar, ignorar, editar e desfazer; representa cenários de app e navegador na mesma página.
+The repository contains a working native macOS app: menu bar, Accessibility integration, inline underline overlay, contextual card, settings window, onboarding and an engine layer with OpenCode, Apple Intelligence and OpenAI-compatible clients. Backend and integration checks are documented in the repository; per-editor acceptance remains tracked in `docs/COMPATIBILITY.md`.
 
-Arquivos atuais:
+The interactive HTML previews (`preview/`) remain deterministic design surfaces: they do not call models and do not act on other apps.
 
-- `/Users/marcusvinicius/Documents/projects/entrelinha/docs/archive/original-preview/previa.html`
-- `/Users/marcusvinicius/Documents/projects/entrelinha/docs/archive/original-preview/inspecao.md`
+An earlier static inspection of the installed Grammarly Desktop 1.203.0 package (REA 6.5.0) recorded components and services but did not establish how the app captures text, draws underlines or applies corrections at runtime. No Grammarly code or assets were incorporated.
 
-A prévia não se conecta ao OpenCode, não corrige textos arbitrários com IA e não atua sobre campos de outros aplicativos.
+## 13. Proposed acceptance criteria
 
-Foi realizada inspeção estática do pacote instalado do Grammarly Desktop 1.203.0 com REA 6.5.0. O inventário registra componentes e serviços, mas não estabelece como o aplicativo captura texto, desenha sublinhados ou aplica correções em execução. Nenhum código ou recurso do Grammarly foi incorporado à prévia.
+1. In explicitly supported environments, PT/EN example errors appear underlined in the real field.
+2. Clicking or keyboard navigation opens the corresponding suggestion without losing text.
+3. Apply changes only the chosen text, preserves formatting and can be undone.
+4. Ignore removes the suggestion without changing the text.
+5. Editing during analysis prevents an old response from being applied to the wrong text.
+6. Connection or engine failures have a clear state and do not interrupt typing.
+7. Disabling an app or site stops its analysis.
+8. Password fields produce no read and no engine call.
+9. A battery of PT/EN texts with names, accents, emoji and technical terms is reviewed manually before considering the corrector usable.
+10. Compatibility and limitations are recorded per app and editor, without extending results from a simple field.
 
-Evidência REA: `ev_67a686c40b0faf269a50064f1c22abf1c054d3277fa88e80410cc5f621775226`.
+## 14. Risks and investigation questions
 
-## 13. Critérios de aceitação propostos
-
-1. Nos ambientes explicitamente suportados, erros dos exemplos PT/EN aparecem sublinhados no campo real.
-2. Clicar ou navegar por teclado abre a sugestão correspondente sem perder o texto.
-3. Aplicar altera somente o trecho escolhido, preserva a formatação e permite desfazer.
-4. Ignorar remove a sugestão sem alterar o texto.
-5. Editar o texto durante uma análise impede que uma resposta antiga seja aplicada ao trecho errado.
-6. Falhas de conexão ou resposta do OpenCode têm estado claro e não interrompem a digitação.
-7. Desativar um aplicativo ou site interrompe sua análise.
-8. Campos de senha não geram leitura nem chamadas ao motor.
-9. Uma bateria de textos PT/EN com nomes, acentos, emojis e termos técnicos é revisada manualmente antes de considerar o corretor utilizável.
-10. Compatibilidade e limitações são registradas por aplicativo e editor, sem extrapolar resultados de um campo simples.
-
-## 14. Riscos e perguntas de investigação
-
-| Questão | Como investigar |
+| Question | How to investigate |
 | --- | --- |
-| Campos nativos permitem ler, localizar e substituir trechos? | Prova técnica em aplicativos escolhidos e inspeção de acessibilidade. |
-| Sublinhados acompanham texto, zoom e rolagem? | Cenários com múltiplas linhas, diferentes escalas e movimentação de janela. |
-| Editores ricos preservam formatação e histórico? | Testes específicos por editor. |
-| OpenCode responde rápido e em formato estável? | Medições com trechos PT/EN e modelo definido. |
-| O modelo corrige sem mudar intenção? | Conjunto de exemplos com resultados esperados e revisão humana. |
-| Os custos são adequados para uso contínuo? | Medir chamadas e consumo em uma sessão real, sem assumir gratuidade. |
-| A solução pode ser distribuída como open source? | Escolher licença e revisar dependências e requisitos de distribuição antes de publicar. |
+| Do native fields allow reading, locating and replacing text? | Technical proof in the chosen apps and accessibility inspection. |
+| Do underlines follow text, zoom and scrolling? | Multi-line scenarios, different scales and window movement. |
+| Do rich editors preserve formatting and history? | Editor-specific tests. |
+| Do engines answer quickly in a stable format? | Measurements with PT/EN text and a defined model. |
+| Does the model correct without changing intent? | Example set with expected results and human review. |
+| Are costs acceptable for continuous use? | Measure calls and usage in a real session; do not assume free. |
+| Can the solution be distributed as open source? | Choose a license and review dependencies and distribution requirements before publishing. |
 
-## 15. Decisões abertas para a próxima revisão
+## 15. Open decisions for the next review
 
-- Provedores diretos futuros e modelo com melhor relação entre qualidade, latência e custo.
-- Ativação automática ou por comando; proposta atual: automática após pausa, com opção de pausar.
-- Preferência por sugestões ao clicar, passar o mouse ou ambos.
-- Configuração de inglês americano/britânico e tratamento de texto misto.
-- Dicionário pessoal e persistência de sugestões ignoradas.
-- Necessidade de extensão após medir limites do adaptador nativo AppKit/Acessibilidade.
-- Limites aceitáveis de latência e custo.
-- Disponibilidade do nome Entrelinha, licença e eventual distribuição.
+- Which extra direct providers to support and which model offers the best quality/latency/cost.
+- Automatic or command-based activation; current proposal: automatic after a pause, with a pause option.
+- Preference for suggestions on click, hover or both.
+- American/British English setting and mixed-text handling.
+- Personal dictionary and ignored-suggestion persistence.
+- Whether an extension is needed after measuring native adapter limits.
+- Acceptable latency and cost limits.
+- Name availability, license and eventual distribution.
 
-## 16. Ordem de execução revisada — 26/10/2026
+## 16. Revised execution order — 2026-10-26
 
-1. Retomar ENT-022: demonstrar correção no campo real do Aside, com textos sintéticos; teste adiado pelo usuário, sem aceite até agora.
-2. Completar contrato, isolamento OpenCode, descarte/cancelamento e controles de privacidade já parcialmente implementados.
-3. Validar leitura, geometria, aplicação e desfazer em WhatsApp e ZapFast; documentar limites por editor.
-4. Consolidar arquitetura com base nessas provas. Extensão só entra se necessária; investigar Grammarly em execução é pesquisa opcional, não bloqueio.
-5. Medir qualidade PT/EN, memória, CPU/energia, latência e custo; corrigir falhas e concluir aceite ponta a ponta.
-6. Evoluções posteriores: API key direta, mecanismo básico leve, modelo local opcional e possível open source.
+1. Demonstrate correction in the real field with synthetic text.
+2. Finish the contract, engine isolation, cancellation/discard and privacy controls.
+3. Validate reading, geometry, application and undo in the validated apps; document limits per editor.
+4. Consolidate the architecture from those proofs. Extensions enter only if necessary.
+5. Measure PT/EN quality, memory, CPU/energy, latency and cost; fix failures and complete end-to-end acceptance.
+6. Later evolutions: local models and broader distribution.
 
-## 17. Configuração de provedores e modelos
+## 17. Provider and model configuration
 
-Requisito confirmado: o usuário poderá integrar modelos por API key e escolher qual modelo usar. OpenCode permanece como alternativa.
+Confirmed requirement: the user can integrate models by API key and choose the model. OpenCode remains an alternative.
 
-Proposta para validar:
+Proposal:
 
-- Escolher conexão: provedor direto, endpoint compatível com OpenAI ou OpenCode.
-- Informar API key e selecionar modelo; permitir identificador manual quando listagem não estiver disponível.
-- Testar conexão e apresentar erros de credencial, endpoint, modelo, limite e indisponibilidade.
-- Guardar credenciais no Chaves do macOS, sem expor segredos às páginas, arquivos de configuração ou logs.
-- A extensão solicita análise ao app por um canal autenticado, sem receber a API key.
-- Mostrar o destino dos textos; não alternar provedor automaticamente sem escolha explícita.
-- Usar o mesmo modelo para PT/EN inicialmente, sujeito a validação de qualidade.
+- Choose the connection: direct provider, OpenAI-compatible endpoint or OpenCode.
+- Enter the API key and select the model; allow a manual identifier when listing is unavailable.
+- Test the connection and show credential, endpoint, model, limit and unavailability errors.
+- Store credentials in the macOS Keychain; never expose secrets to pages, configuration files or logs.
+- Show where text goes; never switch providers automatically without an explicit choice.
+- Use the same model for PT/EN initially, subject to quality validation.
 
-Esses detalhes de armazenamento e comunicação são propostas de arquitetura; exigem prova técnica.
+These storage and communication details are architecture proposals; they require technical proof.
 
 ## 18. Backlog
 
-Fonte de verdade: `tasks/entrelinha/tasks.json`, neste projeto. As tarefas foram criadas pelo CLI `tasks`, com dependências e critérios de aceitação. A criação do backlog não autoriza executar as tarefas de implementação.
+Source of truth: [`docs/BACKLOG.md`](docs/BACKLOG.md). Creating the backlog does not authorize executing implementation tasks.
 
-## 19. Escopo confirmado em 24/10/2026
+## 19. Scope confirmed on 2026-10-24
 
-- Navegador prioritário: Aside (at.studio.AsideBrowser), instalado na versão 1.0.1022.1.
-- Aplicativos prioritários: WhatsApp (net.whatsapp.WhatsApp), versão 26.37.76, e ZapFast (me.paolino.fastsapp), versão 0.19.0.
-- Primeira versão: somente OpenCode como conexão. API key própria e provedores diretos ficam para evolução posterior; continuam no objetivo do produto.
-- Ativação após pausa é hipótese a validar; limiar e custo serão medidos.
-- Grammarly desligado pelo usuário para isolar os testes do Entrelinha. Investigação do Grammarly em execução fica adiada; evidência estática anterior não prova integração.
-- Usar somente campos e textos sintéticos nas provas, sem enviar mensagens ou ler conversas pessoais.
+- Priority browser: Aside (at.studio.AsideBrowser).
+- Priority apps: WhatsApp (net.whatsapp.WhatsApp) and ZapFast (me.paolino.fastsapp), plus TextEdit, Notes and Slack as current validated surfaces.
+- First version connection: OpenCode; API keys and direct providers became available later.
+- Activation after a pause is a hypothesis to validate; threshold and cost are measured.
+- Grammarly is kept off by the user to isolate tests. Runtime investigation of Grammarly remains postponed.
+- Use only synthetic fields and text in proofs, without sending messages or reading personal conversations.
 
-Critérios da fase de viabilidade: demonstrar acesso a um campo sintético do Aside e documentar acesso, substituição e geometria nos aplicativos escolhidos; obter revisão PT/EN pelo OpenCode com permissões restritas; registrar limitações antes de consolidar arquitetura.
+Feasibility criteria: demonstrate access to a synthetic field, document access, replacement and geometry, obtain PT/EN review with restricted permissions, and record limitations before consolidating the architecture.
 
-## 20. Configurações e idioma — 24/10/2026
+## 20. Settings and language — 2026-10-24
 
-Requisito confirmado: idioma configurável, seguindo o sistema por padrão. Implementado para português e inglês na interface; idioma de revisão é uma dimensão separada. Modelos devem carregar automaticamente ao abrir as configurações. Permissão deve refletir a consulta do processo atual e atualizar ao retornar dos Ajustes.
+Confirmed requirement: configurable language, following the system by default. Implemented for Portuguese and English in the interface; review language is a separate dimension. Models load automatically when Settings opens. Permission status reflects the current process and updates when returning from System Settings.
 
-A versão 0.0.4 usa abas Geral/OpenCode/Acessibilidade. Autorização da compilação atual validada após renovar sua entrada com consentimento do usuário. Builds ad hoc futuros podem exigir nova autorização; assinatura estável permanece pendente.
+The Settings window now uses a sidebar with Overview, Apps, Engine, Rules, Dictionary, Permissions and Privacy. Ad-hoc or self-signed builds may require granting Accessibility again after a rebuild; stable signing is addressed by the self-signed identity script, and notarization remains future work.
 
-## 21. Revisão real e reescrita — requisito de 24/10/2026
+## 21. Real review and rewriting — 2026-10-24 requirement
 
-O usuário solicitou que a versão deixe de ser apenas configurações: corrigir campos reais, usar sublinhado mais espesso e oferecer melhorias e alternativas de reescrita próximas ao fluxo do Grammarly.
+The user asked that the version stop being only settings: correct real fields, use a thicker underline and offer rewrites close to the Grammarly flow.
 
-Recorte de implementação em validação: leitura somente do campo editável ativo nos apps autorizados, pausa antes de analisar, limite inicial de 4.000 unidades UTF-16, correções em vermelho e melhorias em laranja com traço de 3 pontos, painel com aplicar/ignorar e até três reescritas (clara, concisa e profissional). Todas as alterações exigem escolha do usuário.
+Implementation slice in validation: read only the active editable field in allowed apps, pause before analyzing, initial 4,000 UTF-16 limit, red corrections with a 3-point stroke, a card with apply/ignore and up to three rewrites (clear, concise, professional). Every change requires the user's choice.
 
-Revisão automática tem ativação explícita e começa pausada a cada abertura. O texto é enviado ao modelo selecionado no OpenCode; provedor pode ser remoto. A sessão de revisão é própria, isolada em diretório de suporte do Entrelinha, com ferramentas negadas e tentativa de interrupção/remoção após terminar. Falhas de remoção podem deixar a sessão no OpenCode; não prometer ausência total de retenção do serviço.
+Automatic review has explicit activation and starts paused on each launch unless enabled. Text goes to the chosen engine; the provider may be remote. The review session is isolated, with tools denied and interruption/removal attempted afterwards. Removal failures can leave the session in OpenCode; do not promise total absence of retention by the service.
 
-A aplicação verifica versão e trecho original antes de substituir. Substituição usa texto selecionado ou colagem no editor de destino, sem pressionar Enter. Desfazer e preservação de formato precisam ser aceitos por editor; WhatsApp e ZapFast não serão declarados validados a partir de teste no Aside.
+The app checks the version and original text before replacing. Replacement uses selected text or paste into the target editor, without pressing Enter. Undo and formatting preservation must be accepted per editor; results from one app are not extended to another.
 
-A implementação desta seção está autorizada pelo pedido atual do usuário. Build compilado e backend testado não equivalem a aceitação inline: registrar teste real separadamente.
+Compiled build and tested backend do not equal inline acceptance: record real tests separately.
 
-## 22. Leveza e modelo local opcional — decisão de 24/10/2026
+## 22. Lightweight app and optional local model — 2026-10-24 decision
 
-Prioridade confirmada: manter o Entrelinha leve. O primeiro recorte continua usando somente OpenCode; nenhum modelo de linguagem será embarcado ou baixado obrigatoriamente. OpenCode instalado localmente não significa inferência offline: o destino depende do modelo/provedor escolhido.
+Confirmed priority: keep Entrelinha light. No language model is bundled or downloaded mandatorily. A locally installed engine does not mean offline inference: the destination depends on the chosen model/provider.
 
-### Evolução posterior
+### Later evolution
 
-- Avaliar correções básicas por mecanismo leve, separado da IA generativa; ainda não implementado nem validado em PT/EN.
-- Oferecer modelo local como download opcional, gerenciado pelo Entrelinha, após estudo de viabilidade.
-- Mostrar tamanho do download, espaço necessário, idiomas, requisitos e consumo de memória medido; tamanho em disco não representa RAM em execução.
-- Permitir escolher explicitamente Local ou OpenCode. Nunca trocar para nuvem automaticamente quando o modo local falhar.
-- No modo local, executar a revisão sem internet após o download, sem API key e sem envio do texto a serviços externos.
-- Carregar o modelo sob demanda e liberar sua memória após inatividade; oferecer remoção dos arquivos baixados.
-- Avaliar melhorias e reescritas sob comando do usuário para reduzir trabalho contínuo. Não alterar agora o comportamento automático existente.
+- Evaluate basic corrections through a lightweight mechanism, separate from generative AI.
+- Offer a local model as an optional, app-managed download after a feasibility study.
+- Show download size, required disk space, languages, requirements and measured memory use; disk size is not RAM.
+- Allow explicit Local or remote engine choice. Never switch to the cloud automatically when local mode fails.
+- In local mode, review without internet after download, without an API key and without sending text to external services.
+- Load the model on demand and release memory after inactivity; offer removal of downloaded files.
+- Evaluate improvements and rewrites on command to reduce continuous work.
 
-Qwen3.5 4B quantizado e llama.cpp são candidatos para prova, não escolhas aprovadas. Comparar alternativas menores antes de definir modelo ou runtime. Verificar licença e possibilidade de distribuição antes de incorporar arquivos ao produto.
+Quantized Qwen 3.5 4B and llama.cpp are candidates for proof, not approved choices. Compare smaller alternatives before defining model or runtime. Check license and distribution rights before bundling files.
 
-### Condições para adotar
+### Conditions to adopt
 
-Medir RAM em repouso, carregamento, pico e após descarregar; CPU/GPU, energia, latência inicial e com modelo carregado. Comparar qualidade PT/EN, falsos positivos e preservação de significado com a referência via OpenCode. Definir limites numéricos e hardware mínimo com base nas medições, antes de promover o modo local como utilizável. Não prometer equivalência ao Grammarly nem ausência de impacto na bateria.
+Measure idle, loading, peak and post-unload RAM; CPU/GPU, energy, initial and warm latency. Compare PT/EN quality, false positives and meaning preservation against the reference. Define numeric limits and minimum hardware from measurements before promoting local mode as usable.
 
-Referências de produto: [Grammarly descreve análise na nuvem](https://www.grammarly.com/blog/product/how-does-grammarly-work/); [Superwhisper oferece modelos locais e remotos](https://superwhisper.com/models). Essas referências não estabelecem todos os componentes internos desses aplicativos.
+## 23. Goal and definition of delivery — 2026-10-26 review
 
-Estado: planejamento futuro. Este registro não instala runtimes, baixa modelos ou altera a integração atual. O teste inline no Aside foi adiado pelo usuário; ENT-022 continua sem aceite ponta a ponta.
+The goal is to write better inside the app in use, without copying and pasting to a separate editor. The personal product should appear in the menu bar and offer PT/EN corrections, visible 3-point underlines, short explanations and optional rewrites. The interface follows the system language, with a PT/EN override; interface language does not force the text language.
 
-## 23. Objetivo e definição de entrega — revisão de 26/10/2026
+Initial delivery requires: engine settings with listed/manual model and real failures; Accessibility with correct status; explicitly enabled review; pause and per-environment blocking; password exclusion before reading; no change without the user's choice; discard of old results; safe application and undo in accepted fields. Automatic correction means analyzing after a pause, not applying changes automatically. Incompatible fields must be identified.
 
-O objetivo é escrever melhor dentro do aplicativo em uso, sem copiar e colar para um editor separado. O produto pessoal deve aparecer na barra de menus e oferecer correções PT/EN, sublinhados visíveis de 3 pontos, explicações curtas, melhorias e reescritas opcionais. Interface segue o idioma do sistema, com escolha PT/EN; idioma da interface não força o idioma do texto.
+Lightness is an acceptance criterion: do not block typing, do not call the model per keystroke, bound context/concurrency, and measure app and review-process usage. Quantitative limits still need evidence. No large model is mandatory.
 
-A entrega inicial exige: configurações OpenCode com modelo listado/manual e falhas reais; Acessibilidade com estado correto; revisão habilitada explicitamente; pausa e bloqueio por ambiente; exclusão de senhas antes da leitura; nenhuma alteração sem escolha do usuário; descarte de resultados antigos; aplicação segura e desfazer nos campos aceitos. Correção automática significa analisar após pausa, não aplicar alterações automaticamente. Campos incompatíveis precisam ser identificados.
+Consolidated state: AppKit code, menu, settings, contract, engine integrations and overlay/card exist. Build and real engine responses have evidence; end-to-end acceptance of overlay, application and undo remains per editor. Completing a task requires the corresponding evidence, not only existing code.
 
-Leveza é critério de aceitação: não bloquear digitação, não chamar o modelo por tecla, limitar contexto/concorrência e medir consumo do app e dos processos de revisão. Limites quantitativos ainda precisam ser definidos com evidência. Nenhum modelo grande será obrigatório. Reescrita sob comando e mecanismo básico sem LLM são hipóteses futuras, não mudanças aprovadas no comportamento atual.
+## 24. Confirmed visual direction — 2026-10-27
 
-Estado consolidado: existe código AppKit, menu, configurações, contrato e integração OpenCode, além de overlay/painel implementados. Há evidência de build e resposta real do motor; não há aceite ponta a ponta do overlay, aplicação e desfazer no Aside, WhatsApp ou ZapFast. Concluir uma tarefa exige evidência correspondente, não apenas código existente. O pedido atual autoriza revisar documentos/backlog, não executar as evoluções.
-
-## 24. Direção visual confirmada — 27/10/2026
-
-A referência enviada exige painel flutuante contextual junto ao trecho, em vez de painel lateral. Mostrar original e correção, aceitação rápida e acesso a melhorar/reescrever. A prévia demonstra essa direção; ENT-022/ENT-013 devem incorporar e validar no campo real. Tradução da referência não entra automaticamente no escopo.
+The reference requires a contextual floating card next to the text instead of a side panel. Show original and correction, quick acceptance and access to rewrite. The preview demonstrates this direction; the native card implements it. Translation of the reference is not automatically in scope.

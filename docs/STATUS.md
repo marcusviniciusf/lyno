@@ -1,33 +1,28 @@
 # Entrelinha — status
 
-Atualizado: 2026-11-30 08:49 -03
+Updated: 2026-12-11 13:43 -03
 
-## Trabalho atual
+## Current work
 
-- ENT-029 concluída: repositório Git criado e versão inicial enviada.
-- GitHub: [marcusviniciusf/entrelinha](https://github.com/marcusviniciusf/entrelinha), privado.
-- Branch `main` rastreia `origin/main`; commit inicial `0dafa84`.
+- Task: [ENT-030](../tasks/entrelinha/tasks.json) — pull all changes from `origin/main`; completed locally.
+- `main` now includes the nine upstream commits from `c65611b` through `1221a67`, plus the local merge and task record. No push was made.
+- The upstream removed the legacy task file. It is retained because the shared project rules require `tasks/` and the `tasks` CLI as the canonical backlog; `docs/BACKLOG.md` remains the inherited planning snapshot.
 
-## Código e ambiente
+## Code and environment
 
-- Versionados: README, AGENTS, PRD, design, Swift, prévia, evidências, pesquisa e tasks.
-- Ignorados: `work/` (builds, diagnósticos locais e saídas de testes), `.DS_Store` e arquivos locais de credenciais.
-- Serviço da prévia `http://127.0.0.1:8773/preview/`: não verificado nesta atualização.
-- Build/app em execução: não verificados nesta atualização.
-- Após o commit de status/backlog, o diretório local e `origin/main` ficam sincronizados.
+- Branch: `main`; upstream: `origin/main` at `1221a67`.
+- Services, build output, and app runtime: not checked during this sync.
+- Distribution remains self-signed/ad hoc; no Developer ID or notarization.
 
-## Validação
+## Validation
 
-- `rtk proxy git diff --cached --check` — passou.
-- `rtk proxy tasks check` — passou, 29 tarefas sem inconsistências.
-- `rtk proxy gh repo view marcusviniciusf/entrelinha` — confirmou repo privado e branch padrão `main`.
-- `rtk proxy git ls-remote --heads origin main` — confirmou o push inicial na branch remota `main`.
-- Busca por padrões comuns de tokens/chaves nos arquivos de texto fora de `work/` — nenhum resultado.
+- `rtk proxy git fetch origin` — fetched nine commits (`c65611b` → `1221a67`).
+- Merge conflict: only `tasks/entrelinha/tasks.json` (upstream deletion); resolved by retaining the canonical backlog.
+- `rtk proxy tasks check` — passed, 30 tasks and no inconsistencies.
+- `rtk proxy git diff --check` — passed for local unstaged changes. The upstream staged changes contain one blank line at EOF in `Sources/EntrelinhaApp/main.swift:310`.
+- Build, automated tests, and editor integration were not run for this pull.
+- The upstream status reported 150 passing Core tests and release/signing checks on 2026-12-10; not rerun here.
 
-## Próximo passo
+## Next step
 
-Retomar ENT-022: validar sugestões no campo sintético do Aside, em primeiro plano. O teste foi adiado pelo usuário; não há aceite ponta a ponta ainda. WhatsApp e ZapFast também aguardam validação individual.
-
-## Contexto do produto
-
-Assistente pessoal PT/EN no campo real. OpenCode é a conexão inicial; o provedor selecionado pode receber o texto. Modelos locais, API keys diretas e release pública são evoluções futuras. Ver [PRD](../PRD.md), [DESIGN](../DESIGN.md), [ENT-022](research/ENT-022-inline-review.md) e backlog.
+- Follow [the upstream test plan](plans/2026-12-10-test-plan.md) to validate the new phases and integrations. No app or editor compatibility was accepted in this sync.

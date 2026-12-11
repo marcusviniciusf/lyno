@@ -25,10 +25,10 @@
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `docs/evidence/ent-022-popover-pt-correcao.png` | aba Corrigir, original riscado, Aceitar/Ignorar, desfazer |
-| `docs/evidence/ent-022-popover-pt-melhoria.png` | aba Melhorar, categoria laranja, contador 1/2 |
-| `docs/evidence/ent-022-popover-pt-reescrita.png` | três reescritas com quebra de linha |
-| `docs/evidence/ent-022-popover-en-claro.png` | inglês em aparência clara |
+| `docs/archive/evidence/ent-022-popover-pt-correcao.png` | aba Corrigir, original riscado, Aceitar/Ignorar, desfazer |
+| `docs/archive/evidence/ent-022-popover-pt-melhoria.png` | aba Melhorar, categoria laranja, contador 1/2 |
+| `docs/archive/evidence/ent-022-popover-pt-reescrita.png` | três reescritas com quebra de linha |
+| `docs/archive/evidence/ent-022-popover-en-claro.png` | inglês em aparência clara |
 
 Essas capturas vêm do código nativo (mesma função que monta o popover real), não da prévia HTML. Elas provam composição e hierarquia visual, **não** provam ancoragem geométrica correta nem interação dentro do Aside.
 

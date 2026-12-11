@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include personal text, API keys or screenshots of private conversations. Use synthetic text.
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Engine
+      options:
+        - Apple Intelligence
+        - OpenCode
+        - OpenAI-compatible
+        - Local only
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: App and field
+      description: App name and bundle id, e.g. TextEdit (com.apple.TextEdit)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Synthetic text only.
+      placeholder: |
+        1. Open ...
+        2. Type ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Entrelinha version
+      description: From the menu bar or the release tag.

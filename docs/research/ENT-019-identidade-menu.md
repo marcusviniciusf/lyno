@@ -2,7 +2,7 @@
 
 24/10/2026. App atualizado para Entrelinha, executável e nomes do bundle alinhados. Artefato: work/Entrelinha.app. Versão 0.0.2; bundle identifier original mantido. Diagnóstico anterior preservado em work/EntrelinhaProbe.app, encerrado durante a atualização.
 
-Ícone próprio criado com formas vetoriais em AppKit: três linhas, com destaque entre duas linhas. Fonte: spikes/macos-accessibility/generate-icon.swift. PNG em assets/Entrelinha.png; ICNS completo incorporado ao bundle. Não foi necessário gerar uma imagem por IA para este símbolo geométrico.
+Ícone próprio criado com formas vetoriais em AppKit: três linhas, com destaque entre duas linhas. Fonte: scripts/generate-icon.swift. PNG em assets/Entrelinha.png; ICNS completo incorporado ao bundle. Não foi necessário gerar uma imagem por IA para este símbolo geométrico.
 
 NSStatusItem retido enquanto o app executa. Ícone monocromático template adapta-se à barra do sistema. Menu: abrir Entrelinha, verificar acessibilidade e sair. Fechar a janela não encerra o processo; não foi configurada inicialização automática com o Mac.
 

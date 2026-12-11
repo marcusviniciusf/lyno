@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+# Builds a universal app, signs it when secrets are present, and creates a DRAFT release.
+# Required secrets (optional): SIGNING_P12 (base64 .p12), SIGNING_P12_PASSWORD, SIGNING_IDENTITY.
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import signing identity
+        env:
+          SIGNING_P12: ${{ secrets.SIGNING_P12 }}
+          SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
+        run: |
+          if [ -z "$SIGNING_P12" ]; then
+            echo "No SIGNING_P12 secret; the app will be signed ad hoc."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/entrelinha-signing.keychain-db"
+          security create-keychain -p "" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "" "$KEYCHAIN"
+          echo -n "$SIGNING_P12" | base64 --decode > "$RUNNER_TEMP/identity.p12"
+          security import "$RUNNER_TEMP/identity.p12" -k "$KEYCHAIN" \
+            -P "$SIGNING_P12_PASSWORD" -T /usr/bin/codesign >/dev/null
+          security set-key-partition-list -S apple-tool:,apple: -k "" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          if [ -z "$SIGNING_IDENTITY" ]; then
+            echo "SIGNING_P12 is set but SIGNING_IDENTITY is empty; refusing to ship an unsigned build." >&2
+            exit 1
+          fi
+          echo "ENTRELINHA_SIGN_IDENTITY=$SIGNING_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build universal bundle
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          VERSION="$version" BUILD_NUMBER="$GITHUB_RUN_NUMBER" \
+            ARCHS="arm64 x86_64" scripts/bundle.sh release
+
+      - name: Package zip, dmg and checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist stage
+          ditto -c -k --keepParent work/Entrelinha.app "dist/Entrelinha-$version.zip"
+          cp -R work/Entrelinha.app stage/
+          ln -s /Applications stage/Applications
+          hdiutil create -volname Entrelinha -srcfolder stage -ov -format UDZO "dist/Entrelinha-$version.dmg"
+          (cd dist && shasum -a 256 ./*.zip ./*.dmg > checksums.txt)
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/*.zip dist/*.dmg dist/checksums.txt \
+            --draft --title "Entrelinha $GITHUB_REF_NAME" --generate-notes
