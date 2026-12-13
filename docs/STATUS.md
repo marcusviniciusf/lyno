@@ -1,16 +1,12 @@
 # Lyno — status
 
-Updated: 2026-12-13 13:25 — America/Sao_Paulo
+Updated: 2026-12-13 13:33 — America/Sao_Paulo
 
 ## Current work
 
-- [ENT-042](../tasks/entrelinha/tasks.json) — Lyno name, app icon, menu glyph, previews, build and distribution paths. Private GitHub repo renamed to `marcusviniciusf/lyno`, SSH origin updated on main. Bundle ID and Keychain service retained.
+- [ENT-044/045](../tasks/entrelinha/tasks.json) — public GitHub main, [preview 0.1.0](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0) from 051660f, [Homebrew tap](https://github.com/marcusviniciusf/homebrew-tap) b0b4ab2. CI 49134503011 passed, 153 tests, universal bundle, anonymous checksum validation, isolated install and uninstall verified. Evidence in ENT-045. Ad hoc signature, no notarization. No Intel runtime test.
+- Next: ENT-043 README screenshots and contributor guide. Continue Accessibility and editor validation before stable distribution.
 
-## Code and validation
+## Environment
 
-- Brand-only snapshot on main based on 1df3e72. Existing local onboarding and engine edits excluded. No release or deployment. External services not checked.
-- Isolated snapshot: `swift test` 153 passed and `./scripts/bundle.sh release` passed. See ENT-042 for local evidence.
-
-## Next step
-
-- Confirm Accessibility on the new ad hoc build before editor testing. Follow [the test plan](plans/2026-12-10-test-plan.md).
+No backend deployment. The preview excludes ongoing local changes to onboarding, per-operation engines and downloadable models.

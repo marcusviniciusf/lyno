@@ -4,7 +4,7 @@
 
 A writing assistant for macOS that checks **Brazilian Portuguese and English** right inside the app you are typing in. Mistakes get underlined in place, a small card shows the fix, and nothing in your text changes until you accept it.
 
-> **Status:** early prototype. Tried in TextEdit, Chrome, and Slack. No signed release yet, so you build it from source.
+> **[Public preview 0.1.0](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0)** · macOS 14+ · Apple Silicon and Intel. See [editor compatibility](docs/COMPATIBILITY.md).
 
 <p align="center">
   <img src="docs/evidence/card-correction.png" alt="Correction card: teh to the, with Accept, Ignore and Fix all" width="420">
@@ -54,15 +54,17 @@ On 2026-12-08 we timed 48 review calls on short synthetic texts. Apple Intellige
 
 **Requirements:** macOS 14 or later. Apple Intelligence needs macOS 26 on a Mac that supports it.
 
-### Install from Releases
+### Install with Homebrew
 
-1. Download the `.dmg` from [Releases](https://github.com/marcusviniciusf/lyno/releases) and drag Lyno to Applications.
-2. The app is **not notarized** (there is no paid Apple Developer account). The first open is blocked: go to System Settings → Privacy & Security, find the Lyno notice, and click **Open Anyway**. On macOS 15 and later, Control-click → Open no longer bypasses this.
-3. Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Lyno.app`.
-4. Grant Accessibility: System Settings → Privacy & Security → Accessibility → turn on **Lyno**.
-5. Pick your apps and engine in Lyno → Settings.
+```sh
+brew install --cask marcusviniciusf/tap/lyno
+```
 
-Each release publishes SHA-256 checksums. The code is open, so you can build and inspect it yourself instead of trusting the binary.
+The [cask](https://github.com/marcusviniciusf/homebrew-tap/blob/main/Casks/lyno.rb) installs the public preview. Alternatively, download the ZIP and checksums from [Releases](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0) and drag Lyno to Applications.
+
+This preview is ad hoc signed and **not notarized**. If macOS blocks launch, verify the download and review the notice in System Settings → Privacy & Security before choosing Open Anyway. Grant Lyno Accessibility access for in-place review.
+
+**No OpenCode installation required.** Choose Local only for spelling and rules without an account. To use your own API key, open Settings → Engine → OpenAI-compatible API, select a preset or enter a compatible base URL, enter a model ID and key, then click Check and Save. Check sends a sample sentence to that provider. Remote review sends the enabled text to your chosen endpoint.
 
 ### Build from source
 

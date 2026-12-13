@@ -576,6 +576,56 @@
       ],
       "completed_at": "2026-12-13",
       "evidence": "GitHub marcusviniciusf/lyno PRIVATE, main; SSH origin and ls-remote verified. work/qa-ENT-042/: isolated git-tests.log 153 passed, git-build.log release signed; local tests.log 175 passed, build.log signed. work/Lyno.app strict deep signature, Lyno.icns 10 sizes, dev.entrelinha.app unchanged. Running app reports menu visible, Accessibility false. Old app backed up; no TCC reset."
+    },
+    {
+      "id": "ENT-043",
+      "title": "README open source do Lyno com capturas reais e instalação",
+      "description": "Página em inglês com acesso em português, proposta, requisitos, instalação Homebrew validada e alternativa por código-fonte, privacidade, licença, contribuição e limitações. Gerar capturas novas com o nome Lyno, texto sintético, temas claro/escuro, correção, reescrita e configuração sem OpenCode. Validar links, legibilidade e ausência de dados pessoais.",
+      "status": "pending",
+      "priority": "high",
+      "phase": "A",
+      "created_at": "2026-12-13",
+      "updated_at": "2026-12-13"
+    },
+    {
+      "id": "ENT-044",
+      "title": "Tornar público o repositório Lyno após revisão do histórico",
+      "description": "Revisar histórico, evidências, licença e metadados, verificar visibilidade e acesso anônimo a main.",
+      "status": "completed",
+      "priority": "high",
+      "phase": "A",
+      "created_at": "2026-12-13",
+      "updated_at": "2026-12-13",
+      "history": [
+        {
+          "at": "2026-12-13",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "GitHub PUBLIC and anonymous API access confirmed; Gitleaks 8.30.1 scanned history, zero findings. OCR 45 PNGs, four older local paths. No wiki, pages, issues or action artifacts. MIT license."
+        }
+      ],
+      "completed_at": "2026-12-13",
+      "evidence": "GitHub PUBLIC and anonymous API access confirmed; Gitleaks 8.30.1 scanned history, zero findings. OCR 45 PNGs, four older local paths. No wiki, pages, issues or action artifacts. MIT license."
+    },
+    {
+      "id": "ENT-045",
+      "title": "Distribuir Lyno via Homebrew",
+      "description": "Usar tap existente, validar artefato, instalação e instruções para macOS. Preservar trabalho local.",
+      "status": "completed",
+      "priority": "high",
+      "phase": "A",
+      "created_at": "2026-12-13",
+      "updated_at": "2026-12-13",
+      "history": [
+        {
+          "at": "2026-12-13",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "Preview 0.1.0 from 051660f. GitHub CI 49134503011 passed including warnings-as-errors, tests and signed bundle. 153 tests locally. Universal arm64 + x86_64, ad hoc, not notarized. Anonymous ZIP SHA-256 matched. Homebrew tap b0b4ab2: brew install --cask --appdir=<isolated> marcusviniciusf/tap/lyno, codesign --verify --strict --deep and cmp passed. Uninstalled only test copy. Logs work/qa-ENT-045/. No Intel runtime or remote provider validation."
+        }
+      ],
+      "completed_at": "2026-12-13",
+      "evidence": "Preview 0.1.0 from 051660f. GitHub CI 49134503011 passed including warnings-as-errors, tests and signed bundle. 153 tests locally. Universal arm64 + x86_64, ad hoc, not notarized. Anonymous ZIP SHA-256 matched. Homebrew tap b0b4ab2: brew install --cask --appdir=<isolated> marcusviniciusf/tap/lyno, codesign --verify --strict --deep and cmp passed. Uninstalled only test copy. Logs work/qa-ENT-045/. No Intel runtime or remote provider validation."
     }
   ],
   "schema_version": 1

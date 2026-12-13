@@ -44,6 +44,8 @@ The bundle requires macOS tools `swift`, `iconutil`, `codesign` and `hdiutil`. I
 
 ## Distribution
 
+- [Lyno Homebrew cask](https://github.com/marcusviniciusf/homebrew-tap/blob/main/Casks/lyno.rb) is maintained in the separate tap. Verify the published ZIP checksum before updating it. See [README](README.md) for installation.
+
 - No Apple Developer ID yet. Release artifacts are signed with a self-signed certificate or ad hoc, and are not notarized.
 - Users open the app through System Settings → Privacy & Security → Open Anyway. Checksums are published with each release.
 - Do not claim Gatekeeper approval, notarization or automatic updates that are not verified.
