@@ -4,7 +4,7 @@ Thanks for taking a look. Lyno is a small macOS app, and the fastest way to help
 
 ## Setup
 
-You need macOS 14 or later with Xcode or the Xcode command line tools (Swift 5.9+). There are no third-party dependencies.
+You need macOS 14 or later with Xcode or the Xcode command line tools (Swift 5.9+). SwiftPM resolves KeyboardShortcuts when you build.
 
 ```sh
 swift build
@@ -21,7 +21,7 @@ open work/Lyno.app
 
 `bundle.sh` signs with `$ENTRELINHA_SIGN_IDENTITY`, then with the self-signed identity when present, then ad hoc. The self-signed identity keeps the Accessibility grant across rebuilds because the designated requirement is certificate-based, not a cdhash. It is not notarized; users still need Open Anyway on first launch.
 
-The bundle is written to `work/`, which is ignored by git. To regenerate the icon source asset, run `swift scripts/generate-icon.swift work/Lyno.iconset assets/Lyno.png`.
+The bundle is written to `work/`, which is ignored by git. To generate the icon set from `assets/Lyno.png`, run `swift scripts/generate-icon.swift work/Lyno.iconset`.
 
 ## Layout rules
 
@@ -45,6 +45,6 @@ Accessibility permission is controlled by macOS and requires user consent. Never
 ## Commits and pull requests
 
 - Keep each change focused. Separate contract changes from UI changes.
-- Run `swift build` and `swift test` before opening a pull request; CI runs both on `macos-latest`.
+- Run `swift build` and `swift test` before opening a pull request; CI runs both on `macos-26`.
 - Describe the user-visible effect and how you verified it. Say explicitly when something is untested.
-- Product docs are in Portuguese; code, comments, tests, commit messages, and PR descriptions are in English.
+- Product docs are available in English and Portuguese. Keep both READMEs in sync. Use English for code, comments, tests, commit messages, and PR descriptions.

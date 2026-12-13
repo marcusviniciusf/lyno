@@ -1,111 +1,109 @@
-# Lyno
-
-<img src="assets/Lyno.png" width="112" alt="Lyno app icon">
-
-A writing assistant for macOS that checks **Brazilian Portuguese and English** right inside the app you are typing in. Mistakes get underlined in place, a small card shows the fix, and nothing in your text changes until you accept it.
-
-> **[Public preview 0.1.0](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0)** · macOS 14+ · Apple Silicon and Intel. See [editor compatibility](docs/COMPATIBILITY.md).
-
 <p align="center">
-  <img src="docs/evidence/card-correction.png" alt="Correction card: teh to the, with Accept, Ignore and Fix all" width="420">
-  <img src="docs/evidence/card-selection-fix.png" alt="Selection card fixing a whole phrase: wong text by default to wrong text by default" width="420">
+  <img src="assets/Lyno.png" width="104" alt="">
+</p>
+<h1 align="center">Lyno</h1>
+<p align="center">
+  <strong>Check your writing in English and Brazilian Portuguese, right where you type.</strong><br>
+  A native Mac menu bar app with local spelling and grammar checks and optional AI rewrites.
+</p>
+<p align="center">
+  <a href="https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0"><img alt="Public preview 0.1.0" src="https://img.shields.io/badge/preview-0.1.0-7655eb"></a>
+  <a href="#install"><img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14%2B-252537?logo=apple&amp;logoColor=white"></a>
+  <a href="https://github.com/marcusviniciusf/homebrew-tap/blob/main/Casks/lyno.rb"><img alt="Homebrew cask" src="https://img.shields.io/badge/Homebrew-cask-fbb040?logo=homebrew&amp;logoColor=white"></a>
+  <a href="https://github.com/marcusviniciusf/lyno/actions/workflows/ci.yml"><img alt="Build and tests" src="https://github.com/marcusviniciusf/lyno/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-21866c"></a>
+</p>
+<p align="center">
+  <a href="#install">Install</a> · <a href="#choose-an-engine">Choose an engine</a> · <a href="docs/COMPATIBILITY.md">Editor support</a> · <a href="#contribute">Contribute</a> · <a href="README.pt-BR.md">Português do Brasil</a>
 </p>
 
-## Features
+<p align="center">
+  <img src="docs/images/correction.png" width="47%" alt="Lyno suggests replacing teh with the. Accept, ignore or fix all three issues.">
+  <img src="docs/images/rewrite.png" width="47%" alt="Three ways to say the draft is ready, with a Use button beside each option.">
+</p>
 
-- **Fixes in place.** Spelling and grammar issues are underlined in the field you are typing in. Accept one fix, ignore it, or fix them all at once. Undo is one click away.
-- **Selection fixes.** Select a phrase to fix everything in it at once, or rewrite just that part.
-- **Rewrites.** Get three alternatives (clear, concise, professional) for the whole text or a selection.
-- **Local first.** macOS spelling and Lyno's own PT/EN rules run on your Mac first, so suggestions appear in milliseconds. The AI engine then confirms or improves them.
-- **Your dictionary and ignore list.** Add words you use, or silence a suggestion for good.
-- **Keyboard-first.** Global shortcuts (⌃⌥E open, ⌃⌥R rewrite, ⌃⌥P pause) with a recorder in Settings; Return, Esc and arrows work inside the card.
-- **Pause and per-app control.** Pause for an hour or until tomorrow, disable the app in front, and switch apps on or off individually.
-- **LanguageTool (optional).** Extra deterministic rules, local or self-hosted, working alongside any engine.
-- **Clarity suggestions (optional).** Off by default; when enabled, the AI marks sentences that could read more clearly.
-- **Onboarding and launch at login.** A three-step first run, plus a launch-at-login toggle and an opt-in update check (off by default, version only).
-- **Bilingual interface.** The app's interface is in Portuguese or English.
+Lyno underlines mistakes in supported text fields. Open a suggestion to **accept or ignore** it. If you change your mind, use **Undo**. Select a sentence to compare clear, concise and professional rewrites. You decide what goes back into the editor.
 
-## Engines
+## Install
 
-Choose an engine in **Settings → Engine** (Motor). Local spelling and rules always run, whatever you choose.
-
-| Engine | Where text goes | Notes |
-|---|---|---|
-| **Apple Intelligence** | Stays on this Mac | macOS 26 or later, with Apple Intelligence on. Long fields are reviewed in chunks. Fastest in our tests. |
-| **OpenCode** | The provider you set up in [OpenCode](https://opencode.ai) | Uses the model chosen in Settings. |
-| **OpenAI-compatible API** | The server you set | Presets for OpenAI, Anthropic, Google Gemini, Mistral, DeepSeek, OpenRouter, Groq, Ollama and LM Studio, or a custom URL. Keys live in the macOS Keychain. |
-| **Local only** | Stays on this Mac | Spelling and rules only, no AI. |
-
-<img src="docs/evidence/settings-engine-choice.png" alt="Settings, Engine page" width="560">
-
-On 2026-12-08 we timed 48 review calls on short synthetic texts. Apple Intelligence took a median of **0.7 s** to check text and **1.6 s** to rewrite it. OpenCode took **3.2 s** and **2.7 s**.
-
-## Privacy
-
-- Lyno reads text only from apps you turn on in Settings. It forgets the text when you leave those apps.
-- It never reads password fields or protected content. Fields over 4,000 characters are skipped.
-- Text leaves your Mac only through the engine you choose. "Apple Intelligence" and "Local only" keep everything on the device.
-- There is no telemetry or analytics. Diagnostic logs record sizes and states, never your text.
-- API keys are stored only in the macOS Keychain. Remote servers must use HTTPS; plain HTTP is allowed only for `localhost`. Redirects are refused, so a key is never sent to another host.
-- You grant Accessibility access yourself in System Settings. The app cannot get around that.
-- The update check is off by default and never sends text: it asks GitHub only for the latest release tag.
-
-## Getting started
-
-**Requirements:** macOS 14 or later. Apple Intelligence needs macOS 26 on a Mac that supports it.
-
-### Install with Homebrew
+**macOS 14+** · Apple Silicon and Intel · [Public preview 0.1.0](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0)
 
 ```sh
 brew install --cask marcusviniciusf/tap/lyno
 ```
 
-The [cask](https://github.com/marcusviniciusf/homebrew-tap/blob/main/Casks/lyno.rb) installs the public preview. Alternatively, download the ZIP and checksums from [Releases](https://github.com/marcusviniciusf/lyno/releases/tag/preview-0.1.0) and drag Lyno to Applications.
+Prefer a manual install? [Download Lyno-0.1.0.zip](https://github.com/marcusviniciusf/lyno/releases/download/preview-0.1.0/Lyno-0.1.0.zip), compare its SHA-256 with the [published checksum](https://github.com/marcusviniciusf/lyno/releases/download/preview-0.1.0/checksums.txt), unzip it and move **Lyno.app** to Applications.
 
-This preview is ad hoc signed and **not notarized**. If macOS blocks launch, verify the download and review the notice in System Settings → Privacy & Security before choosing Open Anyway. Grant Lyno Accessibility access for in-place review.
+> [!IMPORTANT]
+> This preview is ad hoc signed and **not notarized**. If macOS blocks the first launch, verify the download and review the notice in **System Settings → Privacy & Security** before choosing **Open Anyway**. The universal build includes Intel support, but testing has been on Apple Silicon.
 
-**No OpenCode installation required.** Choose Local only for spelling and rules without an account. To use your own API key, open Settings → Engine → OpenAI-compatible API, select a preset or enter a compatible base URL, enter a model ID and key, then click Check and Save. Check sends a sample sentence to that provider. Remote review sends the enabled text to your chosen endpoint.
+### Try it in TextEdit
+
+1. Open Lyno and grant **Accessibility** access when prompted. Lyno uses this permission to read the focused field and apply changes you accept.
+2. Enable **TextEdit** under **Settings → Apps**. Choose **Local only** under **Settings → Engine** to try it without an account.
+3. In a new TextEdit document, type `I has finished the draft.` Open the suggestion and replace **has** with **have**. Try `A gente terminamos o rascunho.` in Portuguese.
+
+TextEdit and a Chrome test page have been exercised end to end. Slack support is limited. Check the [editor compatibility table](docs/COMPATIBILITY.md) before relying on Lyno in another app.
+
+| Default shortcut | Action |
+| --- | --- |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>E</kbd> | Open suggestions |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>R</kbd> | Rewrite the selection with the configured AI engine |
+| <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>P</kbd> | Pause or resume review |
+
+Change shortcuts in **Settings → Shortcuts**. You can also add names to your dictionary, disable individual rules or pause review from the menu bar.
+
+## Choose an engine
+
+Local spelling and rules run first. **You don't need OpenCode or an API key for basic corrections.** For rewrites, choose an AI engine in **Settings → Engine**.
+
+| Choose | Best for | Where the text goes |
+| --- | --- | --- |
+| **Local only** | Spelling and grammar rules without AI | Your Mac |
+| **Apple Intelligence** | On-device AI on a supported Mac with Apple Intelligence enabled and macOS 26+ | Your Mac |
+| **OpenAI-compatible API** | Your own provider key or a local server such as Ollama or LM Studio | The endpoint you configure |
+| **OpenCode** | An existing OpenCode setup | The provider and model selected in OpenCode |
+
+### Bring your own API key
+
+1. Select **OpenAI-compatible API**. Choose a preset such as OpenRouter or Groq, or enter a base URL that supports Chat Completions.
+2. Enter a model ID available to your account and the key for that provider. Confirm the host before testing.
+3. Click **Check** to send a sample sentence. If it succeeds, click **Save**. Your provider may charge for requests.
+
+<details>
+<summary>See the API settings with an example endpoint</summary>
+
+<img src="docs/images/engine.png" alt="Lyno settings showing a custom API base URL, model, empty key field, Check and Save" width="640">
+
+</details>
+
+## Privacy
+
+- Lyno checks the focused field in apps you enable. It skips password fields, protected content and fields longer than 4,000 UTF-16 units. Enabling a browser enables review across sites in that browser.
+- A remote engine can receive text **while you type**. For local checks only, select **Local only** and leave the optional LanguageTool integration off. LanguageTool uses its own server setting.
+- API keys are stored in the macOS Keychain. The API client requires HTTPS for remote hosts and refuses redirects. A local server may forward requests depending on its configuration.
+- Lyno has no analytics. Update checks are opt-in. See the [security policy](SECURITY.md) to report a vulnerability privately.
+
+## Contribute
+
+A reproducible editor issue is especially helpful. Include the macOS and app versions, a short **fictional** sentence, what you expected and what happened. Please leave real messages and API keys out of reports.
+
+[Report a bug](https://github.com/marcusviniciusf/lyno/issues/new?template=bug.yml) · [Share an editor test](https://github.com/marcusviniciusf/lyno/issues/new?template=app-compatibility.yml) · [Request a feature](https://github.com/marcusviniciusf/lyno/issues/new?template=feature.yml)
 
 ### Build from source
+
+On macOS with Xcode or Command Line Tools installed, run
 
 ```sh
 git clone https://github.com/marcusviniciusf/lyno.git
 cd lyno
-./scripts/make-signing-identity.sh   # self-signed identity; keeps Accessibility across rebuilds
+swift test
 ./scripts/bundle.sh release
 open work/Lyno.app
 ```
 
-Without the self-signed identity, `bundle.sh` falls back to ad hoc signing, and macOS may keep the old Accessibility entry after a rebuild: remove it, add the app again, and restart Lyno. The Keychain may also ask again for a saved API key.
+SwiftPM resolves KeyboardShortcuts. An ad hoc rebuild may require renewed Accessibility access. See [Contributing](CONTRIBUTING.md) for local signing and pull request guidelines.
 
-## Development
+The native interface and editor integration live in [EntrelinhaApp](Sources/EntrelinhaApp). The [core library](Sources/EntrelinhaCore) contains the review contract and language rules, with [tests](Tests/EntrelinhaCoreTests). The module names predate the Lyno rename.
 
-```sh
-swift build
-swift test
-```
-
-| Path | What it holds |
-|---|---|
-| `Sources/EntrelinhaCore` | The review contract, text anchors, local rules, word diff, prompts, engine choice, dictionary, and ignore list. It has no AppKit and is covered by unit tests. |
-| `Sources/EntrelinhaApp` | The Accessibility integration, underlines, card, settings, menu bar, and the three engine clients. |
-| `Tests/EntrelinhaCoreTests` | Unit tests for the core. |
-| `scripts/` | Icon generation and app bundling. |
-| `preview/` | A standalone HTML preview of the interface with fixed examples. It calls no model. |
-| `docs/` | Roadmap, design, research, plans, and screenshots. |
-
-CI runs a release build with warnings as errors, the tests, and a bundle signature check on `macos-26`, on every push to `main` and every pull request. Releases are built by the tag workflow and published as drafts.
-
-## Documentation
-
-- [Roadmap](docs/ROADMAP.md): architecture, phases, and known issues.
-- [Product requirements](PRD.md): scope and interaction rules (Portuguese original: [PRD.pt-BR.md](PRD.pt-BR.md)).
-- [Design](DESIGN.md): visual direction (Portuguese original: [DESIGN.pt-BR.md](DESIGN.pt-BR.md)).
-- [Status](docs/STATUS.md): the latest verified state.
-- [Backlog](docs/BACKLOG.md): open items inherited from the personal backlog.
-- [Compatibility](docs/COMPATIBILITY.md): per-app verification status.
-- [Contributing](CONTRIBUTING.md).
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+[Roadmap](docs/ROADMAP.md) · [Product requirements](PRD.md) · [Design](DESIGN.md) · [Project status](docs/STATUS.md) · [MIT license](LICENSE)
