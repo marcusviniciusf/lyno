@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the local Entrelinha.app bundle, signed with ENTRELINHA_SIGN_IDENTITY, "Entrelinha Self-Signed", or ad hoc.
+# Builds the local Lyno.app bundle, signed with ENTRELINHA_SIGN_IDENTITY, "Entrelinha Self-Signed", or ad hoc.
 # Does not launch the app and does not grant permissions.
 set -euo pipefail
 
@@ -7,24 +7,24 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 configuration="${1:-release}"
 version="${VERSION:-0.0.0-dev}"
 build="${BUILD_NUMBER:-1}"
-app="$root/work/Entrelinha.app"
+app="$root/work/Lyno.app"
 contents="$app/Contents"
-iconset="$root/work/Entrelinha.iconset"
+iconset="$root/work/Lyno.iconset"
 
 cd "$root"
-build_args=(-c "$configuration" --product Entrelinha)
+build_args=(-c "$configuration" --product Lyno)
 if [[ -n "${ARCHS:-}" ]]; then
     for arch in $ARCHS; do build_args+=(--arch "$arch"); done
 fi
 swift build "${build_args[@]}"
-binary="$(swift build "${build_args[@]}" --show-bin-path)/Entrelinha"
+binary="$(swift build "${build_args[@]}" --show-bin-path)/Lyno"
 
 rm -rf "$app" "$iconset"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$iconset"
 
 swift scripts/generate-icon.swift "$iconset"
-iconutil -c icns "$iconset" -o "$contents/Resources/Entrelinha.icns"
-cp "$binary" "$contents/MacOS/Entrelinha"
+iconutil -c icns "$iconset" -o "$contents/Resources/Lyno.icns"
+cp "$binary" "$contents/MacOS/Lyno"
 # SwiftPM resource bundles (KeyboardShortcuts' recorder strings) must ship inside the app, or the
 # generated accessor crashes the first time a recorder is shown.
 for resources in "$(dirname "$binary")"/*.bundle; do
@@ -39,11 +39,11 @@ cat > "$contents/Info.plist" <<PLIST
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Entrelinha</string>
+	<string>Lyno</string>
 	<key>CFBundleExecutable</key>
-	<string>Entrelinha</string>
+	<string>Lyno</string>
 	<key>CFBundleIconFile</key>
-	<string>Entrelinha.icns</string>
+	<string>Lyno.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.entrelinha.app</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -54,7 +54,7 @@ cat > "$contents/Info.plist" <<PLIST
 		<string>pt</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>Entrelinha</string>
+	<string>Lyno</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

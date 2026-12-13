@@ -70,8 +70,8 @@ final class PersonalDictionaryTests: XCTestCase {
     }
 
     func testFiltersIssueWithDictionaryWord() {
-        let dictionary = PersonalDictionary(words: ["Entrelinha"])
-        let known = ReviewIssue(original: "Entrelinha", replacement: "Entrelinha's", category: .correction, explanation: "x")
+        let dictionary = PersonalDictionary(words: ["Lyno"])
+        let known = ReviewIssue(original: "Lyno", replacement: "Lyno's", category: .correction, explanation: "x")
         let unknown = ReviewIssue(original: "teh", replacement: "the", category: .correction, explanation: "x")
 
         XCTAssertTrue(dictionary.filters(known))

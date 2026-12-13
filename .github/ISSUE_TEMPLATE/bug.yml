@@ -57,5 +57,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: Entrelinha version
+      label: Lyno version
       description: From the menu bar or the release tag.

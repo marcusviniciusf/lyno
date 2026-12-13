@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for taking a look. Entrelinha is a small macOS app, and the fastest way to help is to keep changes small and verified.
+Thanks for taking a look. Lyno is a small macOS app, and the fastest way to help is to keep changes small and verified.
 
 ## Setup
 
@@ -16,12 +16,12 @@ To produce a runnable app:
 ```sh
 ./scripts/make-signing-identity.sh   # once; creates "Entrelinha Self-Signed"
 ./scripts/bundle.sh                  # release by default; `debug` for CLI-testable builds
-open work/Entrelinha.app
+open work/Lyno.app
 ```
 
 `bundle.sh` signs with `$ENTRELINHA_SIGN_IDENTITY`, then with the self-signed identity when present, then ad hoc. The self-signed identity keeps the Accessibility grant across rebuilds because the designated requirement is certificate-based, not a cdhash. It is not notarized; users still need Open Anyway on first launch.
 
-The bundle is written to `work/`, which is ignored by git. To regenerate the icon source asset, run `swift scripts/generate-icon.swift work/Entrelinha.iconset assets/Entrelinha.png`.
+The bundle is written to `work/`, which is ignored by git. To regenerate the icon source asset, run `swift scripts/generate-icon.swift work/Lyno.iconset assets/Lyno.png`.
 
 ## Layout rules
 

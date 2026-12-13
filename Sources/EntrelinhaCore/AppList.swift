@@ -1,6 +1,6 @@
 import Foundation
 
-// Apps whose fields Entrelinha may read. Nothing outside this list is ever read.
+// Apps whose fields Lyno may read. Nothing outside this list is ever read.
 // - validated: tested apps, on by default
 // - detected: known writing apps found on this Mac, off until the user turns them on
 // - added: apps the user picked, on by default

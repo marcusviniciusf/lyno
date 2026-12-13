@@ -2,7 +2,7 @@
   "project": "entrelinha",
   "description": "",
   "prefix": "ENT",
-  "updated_at": "2026-12-11",
+  "updated_at": "2026-12-13",
   "tasks": [
     {
       "id": "ENT-001",
@@ -556,6 +556,26 @@
       ],
       "completed_at": "2026-12-11",
       "evidence": "Fetched origin/main: c65611b -> 1221a67 (9 commits). Integrated origin/main into main with one resolved delete/modify conflict, retaining tasks/entrelinha/tasks.json because the shared project rules require the tasks CLI. No unresolved paths; tasks check passed. No push or code tests/builds run."
+    },
+    {
+      "id": "ENT-042",
+      "title": "Aplicar marca Lyno no Mac e renomear o repositório GitHub",
+      "description": "Validar ícone, nome, menu, build, testes, ID estável, origin e branch remota.",
+      "status": "completed",
+      "priority": "high",
+      "phase": "A",
+      "created_at": "2026-12-13",
+      "updated_at": "2026-12-13",
+      "history": [
+        {
+          "at": "2026-12-13",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "GitHub marcusviniciusf/lyno PRIVATE, main; SSH origin and ls-remote verified. work/qa-ENT-042/: isolated git-tests.log 153 passed, git-build.log release signed; local tests.log 175 passed, build.log signed. work/Lyno.app strict deep signature, Lyno.icns 10 sizes, dev.entrelinha.app unchanged. Running app reports menu visible, Accessibility false. Old app backed up; no TCC reset."
+        }
+      ],
+      "completed_at": "2026-12-13",
+      "evidence": "GitHub marcusviniciusf/lyno PRIVATE, main; SSH origin and ls-remote verified. work/qa-ENT-042/: isolated git-tests.log 153 passed, git-build.log release signed; local tests.log 175 passed, build.log signed. work/Lyno.app strict deep signature, Lyno.icns 10 sizes, dev.entrelinha.app unchanged. Running app reports menu visible, Accessibility false. Old app backed up; no TCC reset."
     }
   ],
   "schema_version": 1

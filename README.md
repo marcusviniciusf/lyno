@@ -1,4 +1,6 @@
-# Entrelinha
+# Lyno
+
+<img src="assets/Lyno.png" width="112" alt="Lyno app icon">
 
 A writing assistant for macOS that checks **Brazilian Portuguese and English** right inside the app you are typing in. Mistakes get underlined in place, a small card shows the fix, and nothing in your text changes until you accept it.
 
@@ -14,7 +16,7 @@ A writing assistant for macOS that checks **Brazilian Portuguese and English** r
 - **Fixes in place.** Spelling and grammar issues are underlined in the field you are typing in. Accept one fix, ignore it, or fix them all at once. Undo is one click away.
 - **Selection fixes.** Select a phrase to fix everything in it at once, or rewrite just that part.
 - **Rewrites.** Get three alternatives (clear, concise, professional) for the whole text or a selection.
-- **Local first.** macOS spelling and Entrelinha's own PT/EN rules run on your Mac first, so suggestions appear in milliseconds. The AI engine then confirms or improves them.
+- **Local first.** macOS spelling and Lyno's own PT/EN rules run on your Mac first, so suggestions appear in milliseconds. The AI engine then confirms or improves them.
 - **Your dictionary and ignore list.** Add words you use, or silence a suggestion for good.
 - **Keyboard-first.** Global shortcuts (⌃⌥E open, ⌃⌥R rewrite, ⌃⌥P pause) with a recorder in Settings; Return, Esc and arrows work inside the card.
 - **Pause and per-app control.** Pause for an hour or until tomorrow, disable the app in front, and switch apps on or off individually.
@@ -40,7 +42,7 @@ On 2026-12-08 we timed 48 review calls on short synthetic texts. Apple Intellige
 
 ## Privacy
 
-- Entrelinha reads text only from apps you turn on in Settings. It forgets the text when you leave those apps.
+- Lyno reads text only from apps you turn on in Settings. It forgets the text when you leave those apps.
 - It never reads password fields or protected content. Fields over 4,000 characters are skipped.
 - Text leaves your Mac only through the engine you choose. "Apple Intelligence" and "Local only" keep everything on the device.
 - There is no telemetry or analytics. Diagnostic logs record sizes and states, never your text.
@@ -54,25 +56,25 @@ On 2026-12-08 we timed 48 review calls on short synthetic texts. Apple Intellige
 
 ### Install from Releases
 
-1. Download the `.dmg` from [Releases](https://github.com/marcusviniciusf/entrelinha/releases) and drag Entrelinha to Applications.
-2. The app is **not notarized** (there is no paid Apple Developer account). The first open is blocked: go to System Settings → Privacy & Security, find the Entrelinha notice, and click **Open Anyway**. On macOS 15 and later, Control-click → Open no longer bypasses this.
-3. Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Entrelinha.app`.
-4. Grant Accessibility: System Settings → Privacy & Security → Accessibility → turn on **Entrelinha**.
-5. Pick your apps and engine in Entrelinha → Settings.
+1. Download the `.dmg` from [Releases](https://github.com/marcusviniciusf/lyno/releases) and drag Lyno to Applications.
+2. The app is **not notarized** (there is no paid Apple Developer account). The first open is blocked: go to System Settings → Privacy & Security, find the Lyno notice, and click **Open Anyway**. On macOS 15 and later, Control-click → Open no longer bypasses this.
+3. Terminal alternative: `xattr -dr com.apple.quarantine /Applications/Lyno.app`.
+4. Grant Accessibility: System Settings → Privacy & Security → Accessibility → turn on **Lyno**.
+5. Pick your apps and engine in Lyno → Settings.
 
 Each release publishes SHA-256 checksums. The code is open, so you can build and inspect it yourself instead of trusting the binary.
 
 ### Build from source
 
 ```sh
-git clone https://github.com/marcusviniciusf/entrelinha.git
-cd entrelinha
+git clone https://github.com/marcusviniciusf/lyno.git
+cd lyno
 ./scripts/make-signing-identity.sh   # self-signed identity; keeps Accessibility across rebuilds
 ./scripts/bundle.sh release
-open work/Entrelinha.app
+open work/Lyno.app
 ```
 
-Without the self-signed identity, `bundle.sh` falls back to ad hoc signing, and macOS may keep the old Accessibility entry after a rebuild: remove it, add the app again, and restart Entrelinha. The Keychain may also ask again for a saved API key.
+Without the self-signed identity, `bundle.sh` falls back to ad hoc signing, and macOS may keep the old Accessibility entry after a rebuild: remove it, add the app again, and restart Lyno. The Keychain may also ask again for a saved API key.
 
 ## Development
 

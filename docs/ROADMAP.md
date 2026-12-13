@@ -1,4 +1,4 @@
-# Entrelinha — Grammarly-like open source roadmap
+# Lyno — Grammarly-like open source roadmap
 
 Date: 2026-11-30 · Source: full code review of `spikes/macos-accessibility/` at commit `c65611b`.
 
@@ -7,13 +7,13 @@ Date: 2026-11-30 · Source: full code review of `spikes/macos-accessibility/` at
 - License: **MIT**.
 - No LanguageTool, no Harper. Engines: native macOS `NSSpellChecker` (spelling) + a small hand-written PT/EN rule set in Core (common grammar errors) + LLM (grammar, style, rewrites).
 - LLM access: Apple Foundation Models (on-device), OpenCode (current), and one OpenAI-compatible adapter (covers Ollama, LM Studio, llama.cpp server, OpenRouter, direct API keys). No model is bundled.
-- Name and bundle id are final: Entrelinha, `dev.entrelinha.app`.
+- Name and bundle id are final: Lyno, `dev.entrelinha.app`.
 - Default LLM engine: Apple Foundation Models when `availability == .available` (free, on-device, no setup). Otherwise no LLM (spelling + rules only) until the user picks Ollama, OpenCode, or an API key. Never switch to a remote engine automatically. Gate: it becomes the shipped default only after passing the Phase 5 corpus; the naive-prompt test below did not.
 - Fallback when Apple Intelligence is unavailable: keep reviewing with spelling + rules only, no prompt and no setting. The only automatic switch is back to Apple Foundation Models when `availability` becomes `.available` (stays on device). The "AI review is off" card offers "Use Ollama" (shown only when a local Ollama answers) and "Choose another engine…"; the user's pick is saved as the fallback and the header shows where text goes. A remote engine is used only after an explicit choice. A configurable fallback list is deferred until someone asks for it.
 
 ## Reference apps: Hex and Handy
 
-Both are open source macOS dictation apps with the same shape as Entrelinha: Accessibility permission, text pasted into the focused app, local-first models.
+Both are open source macOS dictation apps with the same shape as Lyno: Accessibility permission, text pasted into the focused app, local-first models.
 
 | | Hex (`anomalyco/hex`, Rust; legacy Swift `kitlangton/Hex` archived) | Handy (`cjpais/Handy`, Rust/Tauri) |
 |---|---|---|
@@ -23,7 +23,7 @@ Both are open source macOS dictation apps with the same shape as Entrelinha: Acc
 | Extensibility | Own scripts per app/site; local authenticated API + TS SDK | `hooks/transcription` executable: text on stdin, stdout pasted, 30 s timeout falls back to original |
 | Paste | Paste into focused app; re-paste last result hotkey | Clipboard paste with fixed restore delay; known bug #502 (old clipboard pasted under load), "Reliable Paste (Beta)" waits for clipboard read notifications |
 
-Takeaways for Entrelinha:
+Takeaways for Lyno:
 
 1. Pattern to copy: the deterministic local core always works; the LLM is an optional, swappable step with a provider list and a `custom` OpenAI-compatible entry pre-filled for Ollama.
 2. Apple Foundation Models gives a free, on-device, zero-download LLM for a Swift app (Handy reaches it through a Swift bridge). Tested on this Mac (2026-11-30):

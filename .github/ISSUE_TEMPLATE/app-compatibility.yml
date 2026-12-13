@@ -1,5 +1,5 @@
 name: App compatibility
-description: Report how Entrelinha behaves in a specific app or editor
+description: Report how Lyno behaves in a specific app or editor
 title: "[Compatibility]: "
 labels: ["compatibility"]
 body:

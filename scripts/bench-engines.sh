@@ -5,7 +5,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-bin="work/Entrelinha.app/Contents/MacOS/Entrelinha"
+bin="work/Lyno.app/Contents/MacOS/Lyno"
 if [[ ! -x "$bin" ]]; then
     scripts/bundle.sh debug >/dev/null
 fi

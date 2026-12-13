@@ -1,8 +1,10 @@
-# Entrelinha — project instructions
+# Lyno — project instructions
 
 ## Purpose and scope
 
 macOS writing assistant for Brazilian Portuguese and English. Product requirements and visual direction are in [PRD.md](PRD.md) and [DESIGN.md](DESIGN.md) (English; the original Portuguese versions are `*.pt-BR.md`). The live project snapshot is [docs/STATUS.md](docs/STATUS.md). Public open-source release is now in scope.
+
+Lyno retains the original Swift target names, bundle identifiers, Keychain service and backlog directory for compatibility. The app and SwiftPM executable product are named Lyno.
 
 ## Stack and project map
 
@@ -10,7 +12,7 @@ macOS writing assistant for Brazilian Portuguese and English. Product requiremen
 - `Sources/EntrelinhaApp/`: Swift/AppKit application, Accessibility integration, review card, settings, menu bar, engines (OpenCode, Apple Intelligence, OpenAI-compatible).
 - `Tests/EntrelinhaCoreTests/`: contract, store, ignore list, rules, prompts, engine choice and diff tests.
 - `Package.swift`: SwiftPM manifest; only third-party dependency is KeyboardShortcuts.
-- `scripts/bundle.sh`: assembles and signs `work/Entrelinha.app`; `scripts/make-signing-identity.sh` creates the self-signed identity.
+- `scripts/bundle.sh`: assembles and signs `work/Lyno.app`; `scripts/make-signing-identity.sh` creates the self-signed identity.
 - `preview/index.html`, `preview/modern.html`: standalone interaction previews with fixed examples.
 - `assets/`: product icon source.
 - `docs/research/`, `docs/evidence/`, `docs/design/`, `docs/archive/`: research, current evidence, design handoff, historical artifacts.
@@ -23,7 +25,7 @@ Run from the project root:
 
 - Build: `swift build`.
 - Test: `swift test`.
-- Bundle: `./scripts/bundle.sh release` (or `debug` for CLI-testable builds) — writes ignored `work/Entrelinha.app`.
+- Bundle: `./scripts/bundle.sh release` (or `debug` for CLI-testable builds) — writes ignored `work/Lyno.app`.
 - Signing identity: `./scripts/make-signing-identity.sh` (no-op when it already exists).
 - Backlog: run `rtk proxy tasks list` and `rtk proxy tasks check`.
 

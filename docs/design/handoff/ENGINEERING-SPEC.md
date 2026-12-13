@@ -1,4 +1,4 @@
-# Entrelinha — AppKit design handoff
+# Lyno — AppKit design handoff
 
 **Design direction: Quiet assistance** · macOS 26 · EN / pt-BR · light / dark
 
@@ -77,14 +77,14 @@ Use 8 pt logical spacing grid (4 pt optical offsets permitted for icon alignment
 **Rationale.** Corrections use a red wave, improvements a warm dashed line. These communicate categories by shape as well as color, with a restrained hover highlight that never obscures letterforms. They read as proofreading marks rather than decorative emphasis and remain compatible with the host app's typography.
 
 - Use transparent, mouse-transparent overlay outside hit areas and range-aware drawing (e.g., layer-backed `NSView`, `CAShapeLayer`). Wave 1.7–2 pt stroke, ~6 pt wavelength, ~2 pt total amplitude. Improvement dash 3 on / 3 off, stroke 1.7–2 pt. Baseline offset ~2–4 pt below glyph bounds; derive from actual AX text range/line metrics, split multi-line ranges; avoid clipping descenders. Hover: subtle tint behind range only when safe, or thicken underline; never paint an opaque rectangle over glyphs. Hit region may extend ~4 pt vertically, but forward normal editing clicks outside actual intended hit behavior.
-- Resolve host light/dark (not merely Entrelinha window mode). For arbitrary colors/patterns, use tested adaptive contrast or a contrasting thin halo/keyline under stroke if background cannot be established reliably; high-contrast mode increase stroke width. Don't claim universal 3:1 for every host without measuring. Where overlapping issues occur, prefer correction wave and expose both suggestions in the card. Invalidate on AX range, scroll, window geometry, DPI, or content change; never draw over secure text fields. Honor Reduce Motion; no pulsing marks.
+- Resolve host light/dark (not merely Lyno window mode). For arbitrary colors/patterns, use tested adaptive contrast or a contrasting thin halo/keyline under stroke if background cannot be established reliably; high-contrast mode increase stroke width. Don't claim universal 3:1 for every host without measuring. Where overlapping issues occur, prefer correction wave and expose both suggestions in the card. Invalidate on AX range, scroll, window geometry, DPI, or content change; never draw over secure text fields. Honor Reduce Motion; no pulsing marks.
 - VoiceOver: overlays themselves should not steal focus or duplicate host text; expose an accessible badge and a review action/shortcut that enumerates issues with their category and range context. Verify with VoiceOver in each supported host.
 
 ### Floating badge
 
 **Rationale.** Unlike the settings tags, the badge genuinely benefits from a pill silhouette because it is a compact floating affordance. A quiet neutral material, symbol and count/state mark provide a distinct shape and avoid an attention-grabbing red bubble for every mistake. The same component handles checking, error and success without reflowing.
 
-- Reference 66 × 30 pt, material `.popover`, 15 pt radius, thin edge and native shadow. May grow with count (e.g. 99+); never clip digits. Anchor near focused field's lower trailing edge, outside text where possible, 8 pt gap; clamp within display and avoid floating card. Hide when field loses eligibility, secure input is active, or checking disabled. Count = current unresolved issue count, never double-count a range across layers without distinct issue identity. While checking, show ellipsis and small progress symbol; error uses `!` plus alert icon. Zero uses check + 0. Click opens issue review or error details, not necessarily Settings. Accessible label example: “Entrelinha, 4 issues. Open suggestions”; checking/error/no-issues labels are explicit. Announce status transition without announcing every keystroke.
+- Reference 66 × 30 pt, material `.popover`, 15 pt radius, thin edge and native shadow. May grow with count (e.g. 99+); never clip digits. Anchor near focused field's lower trailing edge, outside text where possible, 8 pt gap; clamp within display and avoid floating card. Hide when field loses eligibility, secure input is active, or checking disabled. Count = current unresolved issue count, never double-count a range across layers without distinct issue identity. While checking, show ellipsis and small progress symbol; error uses `!` plus alert icon. Zero uses check + 0. Click opens issue review or error details, not necessarily Settings. Accessible label example: “Lyno, 4 issues. Open suggestions”; checking/error/no-issues labels are explicit. Announce status transition without announcing every keystroke.
 
 ### Settings
 
@@ -103,7 +103,7 @@ Use 8 pt logical spacing grid (4 pt optical offsets permitted for icon alignment
 
 **Rationale.** This is an operating-system menu, not another app surface. Native menu items, a checkmark for checking while typing, a status row, separators and the standard Settings and Quit shortcuts make the app predictable and keep frequently used actions accessible. Permission status becomes actionable when off, rather than an ornamental tag.
 
-- `NSStatusItem` with template monochrome icon, `NSMenu`, `NSMenuItem` state `.on` for Check while typing; Accessibility status disabled/informational when on, enabled when off and navigates to permission flow. Settings… with Cmd-, and Quit Entrelinha with Cmd-Q. No custom menu view, no custom-colored pills. System menu renders hover, pressed, separators and disabled states. Accessible status item label “Entrelinha writing assistant”.
+- `NSStatusItem` with template monochrome icon, `NSMenu`, `NSMenuItem` state `.on` for Check while typing; Accessibility status disabled/informational when on, enabled when off and navigates to permission flow. Settings… with Cmd-, and Quit Lyno with Cmd-Q. No custom menu view, no custom-colored pills. System menu renders hover, pressed, separators and disabled states. Accessible status item label “Lyno writing assistant”.
 
 ## 4. Symbol mapping (shipping app)
 
@@ -150,7 +150,7 @@ Use `NSImage(systemSymbolName:accessibilityDescription:)`, symbol configurations
 - [ ] Verify EN and pt-BR, +30% pseudo-localization, longest engine/provider labels, full multiline suggestions and rewrite scrolling.
 - [ ] Test panel positioning at display edges, external displays, 1x/2x, full-screen apps, text scrolling, host light/dark and reduced transparency.
 - [ ] Test Accessibility permission on/off/revoked and recheck; secure fields must never be read, marked or transmitted.
-- [ ] Confirm pointer review/accept does not activate Entrelinha or move source caret except intended replacement; test explicit keyboard review, Escape and source focus restoration. VoiceOver labels, counts and disabled state must be meaningful.
+- [ ] Confirm pointer review/accept does not activate Lyno or move source caret except intended replacement; test explicit keyboard review, Escape and source focus restoration. VoiceOver labels, counts and disabled state must be meaningful.
 - [ ] Verify no text transmission before explicit remote-engine choice and confirmation; engine changes cancel or invalidate existing responses; rewrite is on demand only.
 - [ ] Verify original-target validation, accepting, ignoring, dictionary add/remove, pager, undo after success, stale/failure handling, empty state, error/retry and full alternatives.
 - [ ] Measure normal-text 4.5:1 and relevant nontext 3:1 using live composited material; run Accessibility Inspector and keyboard-only flows.

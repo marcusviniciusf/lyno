@@ -103,13 +103,13 @@ final class SettingsController: NSObject {
     // MARK: - Shell
 
     private func build() {
-        window.title = L.t("Entrelinha — Ajustes", "Entrelinha — Settings")
+        window.title = L.t("Lyno — Ajustes", "Lyno — Settings")
         let root = FilledView(fill: SettingsStyle.canvas)
         window.contentView = root
 
         let sidebar = FilledView(fill: SettingsStyle.sidebar, edge: SettingsStyle.edge)
         sidebar.edges = .maxX
-        let name = NSTextField(labelWithString: "Entrelinha")
+        let name = NSTextField(labelWithString: "Lyno")
         name.font = .systemFont(ofSize: 20, weight: .semibold)
         let subtitle = NSTextField(labelWithString: L.t("Ajustes", "Settings"))
         subtitle.font = .systemFont(ofSize: 12); subtitle.textColor = .secondaryLabelColor
@@ -474,7 +474,7 @@ final class SettingsController: NSObject {
     private func accessCallout() -> NSView {
         let box = FilledView(fill: SettingsStyle.calloutFill, edge: SettingsStyle.calloutEdge, radius: 10)
         let icon = ReviewStyle.symbol("accessibility", size: 18, color: ReviewStyle.improvement)
-        let title = Self.text(L.t("O Entrelinha ainda não vê o seu texto", "Entrelinha can't see your text yet"), size: 13, weight: .semibold)
+        let title = Self.text(L.t("O Lyno ainda não vê o seu texto", "Lyno can't see your text yet"), size: 13, weight: .semibold)
         let detail = Self.text(L.t("Ative a Acessibilidade para ele ler o campo onde você digita. Campos de senha nunca são lidos.",
                                    "Turn on Accessibility so it can read the field you're typing in. Password fields are never read."),
                                size: 12, color: .secondaryLabelColor)
@@ -499,7 +499,7 @@ final class SettingsController: NSObject {
     }
 
     private func appsPage(_ page: Page) {
-        page.header(L.t("Apps", "Apps"), L.t("Escolha onde o Entrelinha revisa sua escrita.", "Choose where Entrelinha checks your writing."))
+        page.header(L.t("Apps", "Apps"), L.t("Escolha onde o Lyno revisa sua escrita.", "Choose where Lyno checks your writing."))
         let list = NativeReview.shared.appList
         let shown = visibleApps
         let sections: [(String, [String])] = [
@@ -750,7 +750,7 @@ final class SettingsController: NSObject {
     }
 
     private func dictionaryPage(_ page: Page) {
-        page.header(L.t("Dicionário", "Dictionary"), L.t("Palavras que o Entrelinha nunca deve marcar.", "Words you've chosen to keep."))
+        page.header(L.t("Dicionário", "Dictionary"), L.t("Palavras que o Lyno nunca deve marcar.", "Words you've chosen to keep."))
         page.section(L.t("Dicionário pessoal", "Personal dictionary"))
         wordField.placeholderString = L.t("Palavra para adicionar", "Word to add")
         wordField.bezelStyle = .roundedBezel
@@ -779,21 +779,21 @@ final class SettingsController: NSObject {
     }
 
     private func permissionsPage(_ page: Page) {
-        page.header(L.t("Permissões", "Permissions"), L.t("Permita que o Entrelinha funcione nos outros apps.", "Allow Entrelinha to work in other apps."))
+        page.header(L.t("Permissões", "Permissions"), L.t("Permita que o Lyno funcione nos outros apps.", "Allow Lyno to work in other apps."))
         let trusted = PermissionMonitor.shared.trusted
         page.section(L.t("Status", "Status"))
         page.add(group([row(L.t("Acessibilidade", "Accessibility"), L.t("Ler o campo focado, desenhar sublinhados e aplicar mudanças.", "Read the focused field, draw underlines and apply changes."),
                             symbol: "accessibility", symbolColor: trusted ? ReviewStyle.success : ReviewStyle.improvement,
                             accessory: [value(trusted ? L.t("Ligada", "On") : L.t("Desligada", "Off"), color: trusted ? ReviewStyle.success : ReviewStyle.improvement)])]))
         if trusted {
-            page.add(note(L.t("O Entrelinha já pode revisar sua escrita.", "Entrelinha can check your writing."), symbol: "checkmark.circle", color: ReviewStyle.success), spacingBefore: 12)
+            page.add(note(L.t("O Lyno já pode revisar sua escrita.", "Lyno can check your writing."), symbol: "checkmark.circle", color: ReviewStyle.success), spacingBefore: 12)
             page.add(buttons([button(L.t("Abrir Ajustes do Sistema…", "Open System Settings…"), #selector(openPermissions)),
                               button(L.t("Verificar novamente", "Check again"), #selector(recheckPermission))]), spacingBefore: 16, fill: false)
         } else {
             page.section(L.t("Ativar a Acessibilidade", "Enable Accessibility"))
             let steps = [
                 L.t("Clique em Permitir acesso. O macOS abre Privacidade e Segurança.", "Click Allow access. macOS opens Privacy & Security."),
-                L.t("Ligue o Entrelinha na lista de Acessibilidade.", "Turn on Entrelinha in the Accessibility list."),
+                L.t("Ligue o Lyno na lista de Acessibilidade.", "Turn on Lyno in the Accessibility list."),
                 L.t("Volte aqui. Esta janela atualiza sozinha.", "Come back here. This window updates by itself.")
             ]
             page.add(group(steps.enumerated().map { index, step in
@@ -829,8 +829,8 @@ final class SettingsController: NSObject {
             row(L.t("Diagnóstico", "Diagnostics"), symbol: "chart.bar", accessory: [value(L.t("Só contagens", "Counts only"))])
         ]))
         page.section(L.t("Processamento remoto", "Remote processing"))
-        page.add(Self.text(L.t("Um motor remoto só recebe texto depois que você o escolhe explicitamente. O Entrelinha nunca muda de motor sozinho.",
-                               "A remote engine receives text only after you explicitly choose it. Entrelinha never switches engines on its own."),
+        page.add(Self.text(L.t("Um motor remoto só recebe texto depois que você o escolhe explicitamente. O Lyno nunca muda de motor sozinho.",
+                               "A remote engine receives text only after you explicitly choose it. Lyno never switches engines on its own."),
                            size: 13, color: .secondaryLabelColor))
         page.add(button(L.t("Revisar ajustes do motor", "Review engine settings"), #selector(openEnginePage)), spacingBefore: 12, fill: false)
         page.section(L.t("Atualizações", "Updates"))

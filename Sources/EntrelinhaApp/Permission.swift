@@ -22,7 +22,7 @@ final class PermissionMonitor {
             NotificationCenter.default.post(name: .accessibilityChanged, object: nil)
         }
     }
-    // Adds Entrelinha to the Accessibility list (so the user only flips the switch), then opens the pane.
+    // Adds Lyno to the Accessibility list (so the user only flips the switch), then opens the pane.
     func request() {
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)

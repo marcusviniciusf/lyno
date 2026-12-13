@@ -12,7 +12,7 @@ final class OnboardingController: NSObject {
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
         super.init()
         window.isReleasedWhenClosed = false
-        window.title = L.t("Bem-vindo ao Entrelinha", "Welcome to Entrelinha")
+        window.title = L.t("Bem-vindo ao Lyno", "Welcome to Lyno")
         window.center()
         window.contentView = FilledView(fill: SettingsStyle.canvas)
         NotificationCenter.default.addObserver(self, selector: #selector(accessChanged), name: .accessibilityChanged, object: nil)
@@ -78,8 +78,8 @@ final class OnboardingController: NSObject {
     private var titles: [(String, String)] {
         [
             (L.t("Permita o acesso", "Allow access"),
-             L.t("O Entrelinha lê o campo onde você digita para revisar o texto. Campos de senha nunca são lidos.",
-                "Entrelinha reads the field you are typing in to review the text. Password fields are never read.")),
+             L.t("O Lyno lê o campo onde você digita para revisar o texto. Campos de senha nunca são lidos.",
+                "Lyno reads the field you are typing in to review the text. Password fields are never read.")),
             (L.t("Escolha seus apps", "Choose your apps"),
              L.t("Só estes apps são lidos. Você pode mudar isso depois em Ajustes.", "Only these apps are read. You can change this later in Settings.")),
             (L.t("Escolha o motor", "Choose the engine"),

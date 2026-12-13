@@ -1,8 +1,8 @@
-# PRD — Entrelinha
+# PRD — Lyno
 
 Versão: 0.5 · 26/10/2026
 Status: requisitos consolidados; protótipo nativo em validação
-Nome do produto: Entrelinha
+Nome do produto: Lyno
 
 ## 1. Visão
 
@@ -181,7 +181,7 @@ Evidência REA: `ev_67a686c40b0faf269a50064f1c22abf1c054d3277fa88e80410cc5f62177
 - Dicionário pessoal e persistência de sugestões ignoradas.
 - Necessidade de extensão após medir limites do adaptador nativo AppKit/Acessibilidade.
 - Limites aceitáveis de latência e custo.
-- Disponibilidade do nome Entrelinha, licença e eventual distribuição.
+- Disponibilidade do nome Lyno, licença e eventual distribuição.
 
 ## 16. Ordem de execução revisada — 26/10/2026
 
@@ -218,7 +218,7 @@ Fonte de verdade: `tasks/entrelinha/tasks.json`, neste projeto. As tarefas foram
 - Aplicativos prioritários: WhatsApp (net.whatsapp.WhatsApp), versão 26.37.76, e ZapFast (me.paolino.fastsapp), versão 0.19.0.
 - Primeira versão: somente OpenCode como conexão. API key própria e provedores diretos ficam para evolução posterior; continuam no objetivo do produto.
 - Ativação após pausa é hipótese a validar; limiar e custo serão medidos.
-- Grammarly desligado pelo usuário para isolar os testes do Entrelinha. Investigação do Grammarly em execução fica adiada; evidência estática anterior não prova integração.
+- Grammarly desligado pelo usuário para isolar os testes do Lyno. Investigação do Grammarly em execução fica adiada; evidência estática anterior não prova integração.
 - Usar somente campos e textos sintéticos nas provas, sem enviar mensagens ou ler conversas pessoais.
 
 Critérios da fase de viabilidade: demonstrar acesso a um campo sintético do Aside e documentar acesso, substituição e geometria nos aplicativos escolhidos; obter revisão PT/EN pelo OpenCode com permissões restritas; registrar limitações antes de consolidar arquitetura.
@@ -235,7 +235,7 @@ O usuário solicitou que a versão deixe de ser apenas configurações: corrigir
 
 Recorte de implementação em validação: leitura somente do campo editável ativo nos apps autorizados, pausa antes de analisar, limite inicial de 4.000 unidades UTF-16, correções em vermelho e melhorias em laranja com traço de 3 pontos, painel com aplicar/ignorar e até três reescritas (clara, concisa e profissional). Todas as alterações exigem escolha do usuário.
 
-Revisão automática tem ativação explícita e começa pausada a cada abertura. O texto é enviado ao modelo selecionado no OpenCode; provedor pode ser remoto. A sessão de revisão é própria, isolada em diretório de suporte do Entrelinha, com ferramentas negadas e tentativa de interrupção/remoção após terminar. Falhas de remoção podem deixar a sessão no OpenCode; não prometer ausência total de retenção do serviço.
+Revisão automática tem ativação explícita e começa pausada a cada abertura. O texto é enviado ao modelo selecionado no OpenCode; provedor pode ser remoto. A sessão de revisão é própria, isolada em diretório de suporte do Lyno, com ferramentas negadas e tentativa de interrupção/remoção após terminar. Falhas de remoção podem deixar a sessão no OpenCode; não prometer ausência total de retenção do serviço.
 
 A aplicação verifica versão e trecho original antes de substituir. Substituição usa texto selecionado ou colagem no editor de destino, sem pressionar Enter. Desfazer e preservação de formato precisam ser aceitos por editor; WhatsApp e ZapFast não serão declarados validados a partir de teste no Aside.
 
@@ -243,12 +243,12 @@ A implementação desta seção está autorizada pelo pedido atual do usuário. 
 
 ## 22. Leveza e modelo local opcional — decisão de 24/10/2026
 
-Prioridade confirmada: manter o Entrelinha leve. O primeiro recorte continua usando somente OpenCode; nenhum modelo de linguagem será embarcado ou baixado obrigatoriamente. OpenCode instalado localmente não significa inferência offline: o destino depende do modelo/provedor escolhido.
+Prioridade confirmada: manter o Lyno leve. O primeiro recorte continua usando somente OpenCode; nenhum modelo de linguagem será embarcado ou baixado obrigatoriamente. OpenCode instalado localmente não significa inferência offline: o destino depende do modelo/provedor escolhido.
 
 ### Evolução posterior
 
 - Avaliar correções básicas por mecanismo leve, separado da IA generativa; ainda não implementado nem validado em PT/EN.
-- Oferecer modelo local como download opcional, gerenciado pelo Entrelinha, após estudo de viabilidade.
+- Oferecer modelo local como download opcional, gerenciado pelo Lyno, após estudo de viabilidade.
 - Mostrar tamanho do download, espaço necessário, idiomas, requisitos e consumo de memória medido; tamanho em disco não representa RAM em execução.
 - Permitir escolher explicitamente Local ou OpenCode. Nunca trocar para nuvem automaticamente quando o modo local falhar.
 - No modo local, executar a revisão sem internet após o download, sem API key e sem envio do texto a serviços externos.

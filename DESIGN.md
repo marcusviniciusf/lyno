@@ -1,4 +1,4 @@
-# Entrelinha — visual direction
+# Lyno — visual direction
 
 Mode: operation. Refinement of existing AppKit. Keep native macOS controls and semantic colors, with themes inherited from the system.
 
@@ -20,7 +20,7 @@ Typography: system font, body 12–13, titles 24, section labels 13 semibold, mo
 
 Colors: `windowBackgroundColor`, `textBackgroundColor`, `separatorColor`, `labelColor` and `secondaryLabelColor`. Brand indigo/purple; semantic underlines in red (correction) and blue (clarity, when enabled).
 
-Evidence: `docs/evidence/`, generated with `Entrelinha --render-settings <png> --page <p> [--dark|--light]` in debug builds.
+Evidence: `docs/evidence/`, generated with `Lyno --render-settings <png> --page <p> [--dark|--light]` in debug builds.
 
 ## Review card — current
 

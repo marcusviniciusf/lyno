@@ -114,10 +114,10 @@ private final class BadgeButton: NSButton {
         label.stringValue = status == "!" ? "!" : status
         label.textColor = status == "II" ? .secondaryLabelColor : .white
         let text: String
-        if checking { text = L.t("Entrelinha, revisando", "Entrelinha, checking") }
-        else if status == "!" { text = L.t("Entrelinha, erro na revisão. Abrir detalhes", "Entrelinha, check failed. Open details") }
-        else if clean { text = L.t("Entrelinha, nenhum problema", "Entrelinha, no issues") }
-        else { text = L.t("Entrelinha, \(status) problemas. Abrir sugestões", "Entrelinha, \(status) issues. Open suggestions") }
+        if checking { text = L.t("Lyno, revisando", "Lyno, checking") }
+        else if status == "!" { text = L.t("Lyno, erro na revisão. Abrir detalhes", "Lyno, check failed. Open details") }
+        else if clean { text = L.t("Lyno, nenhum problema", "Lyno, no issues") }
+        else { text = L.t("Lyno, \(status) problemas. Abrir sugestões", "Lyno, \(status) issues. Open suggestions") }
         setAccessibilityLabel(text)
         needsDisplay = true
     }
@@ -1255,4 +1255,4 @@ final class NativeReview: NSObject {
         replace(entry.4, with: entry.5, undoing: true)
     }
 }
-extension Notification.Name { static let reviewStateChanged = Notification.Name("Entrelinha.reviewStateChanged") }
+extension Notification.Name { static let reviewStateChanged = Notification.Name("Lyno.reviewStateChanged") }

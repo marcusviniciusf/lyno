@@ -11,7 +11,7 @@
 
 ## Screenshots
 
-Only Entrelinha windows or synthetic test pages. Never private conversations.
+Only Lyno windows or synthetic test pages. Never private conversations.
 
 ## Checklist
 

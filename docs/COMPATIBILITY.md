@@ -15,7 +15,7 @@ Per-editor verification. "Tested" means a real field was exercised with syntheti
 
 Notes:
 
-- Chromium/Electron editors often return an empty rect for the editor itself; Entrelinha falls back to measuring the AXStaticText runs. That fallback is what makes Chrome work.
+- Chromium/Electron editors often return an empty rect for the editor itself; Lyno falls back to measuring the AXStaticText runs. That fallback is what makes Chrome work.
 - Firefox is not verified; it exposes a different accessibility tree.
 - Password and protected fields are always skipped, regardless of app.
 - Report a new result with the App compatibility issue template.

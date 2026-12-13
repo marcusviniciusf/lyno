@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "Entrelinha",
+    name: "Lyno",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Entrelinha", targets: ["EntrelinhaApp"]),
+        .executable(name: "Lyno", targets: ["EntrelinhaApp"]),
         .library(name: "EntrelinhaCore", targets: ["EntrelinhaCore"]),
     ],
     dependencies: [

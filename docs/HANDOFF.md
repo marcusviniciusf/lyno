@@ -56,9 +56,9 @@ refuses to grant Accessibility to an untrusted self-signed cert (`spctl` says
 Do this first:
 
 1. System Settings → Privacy & Security → Accessibility (macOS 27 may call the
-   pane "Device Control and Data Access"; confirm the name). Remove Entrelinha,
-   add `work/Entrelinha.app` with +, switch it on.
-2. `work/Entrelinha.app/Contents/MacOS/Entrelinha --ax-status` must print `trusted`.
+   pane "Device Control and Data Access"; confirm the name). Remove Lyno,
+   add `work/Lyno.app` with +, switch it on.
+2. `work/Lyno.app/Contents/MacOS/Lyno --ax-status` must print `trusted`.
 3. If it does not stick: mark the cert as trusted for code signing in Keychain
    Access and retry. If that also fails, Phase C's "permission survives rebuilds"
    claim is false; record it and decide between ad hoc + re-grant per build or
@@ -112,6 +112,6 @@ From the test plan's regression suite and phase sections:
 
 ## Ground rules that applied here
 
-Synthetic text only. Never read password fields. Screenshots only of Entrelinha
+Synthetic text only. Never read password fields. Screenshots only of Lyno
 or the test browser window, by window id. Claims only for what was run.
 Trace logs never contain user text.

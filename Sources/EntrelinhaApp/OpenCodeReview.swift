@@ -51,7 +51,7 @@ final class OpenCodeReview: ReviewEngine {
         let workspace = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Entrelinha/ReviewWorkspace", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
-        let body: [String: Any] = ["title": "Entrelinha temporary review", "location": ["directory": workspace.path],
+        let body: [String: Any] = ["title": "Lyno temporary review", "location": ["directory": workspace.path],
                                   "permissions": [["action": "*", "resource": "*", "effect": "deny"]]]
         let bodyText = String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)
         let creation = try run(["api", "POST", "/api/session", "--data", bodyText], timeout: 12)

@@ -1,4 +1,4 @@
-# Entrelinha — direção visual
+# Lyno — direção visual
 
 Modo: operação. Refinamento de AppKit existente. Manter controles e cores semânticas do macOS, com temas herdados do sistema.
 
@@ -14,7 +14,7 @@ Hierarquia: cabeçalho com marca, chips de estado (acessibilidade e destino do t
 - Ortografia por `NSSpellChecker` e RuleEngine PT/EN aparecem como planejados; nenhuma tela promete função inexistente.
 - Textos em PT/EN via `L.t`; corpo 12–13, títulos 17, caminhos em monoespaçada 10,5–11,5, espaçamento 8/10/14.
 - Cores: `windowBackgroundColor`, `textBackgroundColor`, `separatorColor`, `labelColor` e `secondaryLabelColor`. Marca em indigo/púrpura; sublinhados semânticos em vermelho, laranja e azul.
-- Evidência: `docs/evidence/settings-*.png`, gerada por `Entrelinha --render-settings <png> --page <p> [--dark|--light]`.
+- Evidência: `docs/evidence/settings-*.png`, gerada por `Lyno --render-settings <png> --page <p> [--dark|--light]`.
 
 ### Histórico — configurações nativas até 27/10/2026
 

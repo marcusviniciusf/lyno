@@ -1,10 +1,10 @@
-# Redesign brief: Entrelinha
+# Redesign brief: Lyno
 
-You are a senior product designer for native macOS apps. Redesign the UI of Entrelinha. The current UI works but looks odd: inconsistent spacing, pills and tags that feel web-like instead of native, weak hierarchy, and a suggestion popover that feels cramped. I want a design that feels like it shipped with macOS 26, as polished as Grammarly's in-context card and as calm as Apple's own Settings app.
+You are a senior product designer for native macOS apps. Redesign the UI of Lyno. The current UI works but looks odd: inconsistent spacing, pills and tags that feel web-like instead of native, weak hierarchy, and a suggestion popover that feels cramped. I want a design that feels like it shipped with macOS 26, as polished as Grammarly's in-context card and as calm as Apple's own Settings app.
 
 ## What the app is
 
-Entrelinha is an open source (MIT) writing assistant for macOS, like Grammarly, for Portuguese (pt-BR) and English. It runs as a menu bar app. While you type in any supported app (TextEdit, Notes, Mail, Slack, WhatsApp, browsers…), it reads the focused text field through the macOS Accessibility API and draws underlines over mistakes. Clicking an underline opens a small floating card with the suggestion. Accepting replaces the text inside the other app.
+Lyno is an open source (MIT) writing assistant for macOS, like Grammarly, for Portuguese (pt-BR) and English. It runs as a menu bar app. While you type in any supported app (TextEdit, Notes, Mail, Slack, WhatsApp, browsers…), it reads the focused text field through the macOS Accessibility API and draws underlines over mistakes. Clicking an underline opens a small floating card with the suggestion. Accepting replaces the text inside the other app.
 
 Checks run in layers:
 1. On device, instant (~0.5 s): macOS spelling and grammar checker plus a small set of PT/EN rules.
@@ -27,7 +27,7 @@ Privacy is a core value: it never reads password fields, says clearly where text
 2. **Underlines** drawn over the other app's text: correction vs. improvement colors, hover state. They must stay readable on light and dark backgrounds and must not hide the text.
 3. **Floating badge**: a small pill near the text field showing the issue count, "…" while checking, "!" on error.
 4. **Settings window** (720 × 650, sidebar plus content). Pages:
-   - Overview: header with status chips ("Accessibility on", engine, language), a live preview card that shows a sample sentence with underlines, and a banner when Accessibility permission is missing ("Entrelinha can't see your text yet" + "Allow access…").
+   - Overview: header with status chips ("Accessibility on", engine, language), a live preview card that shows a sample sentence with underlines, and a banner when Accessibility permission is missing ("Lyno can't see your text yet" + "Allow access…").
    - Apps: list of writing apps (validated, detected installed, user-added), each with an icon, name, and toggle; "Add app…" and Remove.
    - Engine: AI engine choice, model, status, and a missing-model state; where text is sent.
    - Rules: on-device rules with toggles; "On device" tag.

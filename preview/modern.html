@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrelinha — modern UI preview</title>
+<title>Lyno — modern UI preview</title>
 <style>
 :root{--r:14px}
 *{box-sizing:border-box}
@@ -221,6 +221,7 @@ svg.i{width:16px;height:16px;flex:none}
 .prog{height:4px;border-radius:99px;background:var(--hover);overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:40%;border-radius:99px;background:var(--brand);animation:prog 1.6s ease-in-out infinite}
 @keyframes prog{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 .spin-ico{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}
+.logo{background:transparent url("../assets/Lyno.png") center/contain no-repeat}
 </style>
 </head>
 <body>
@@ -239,7 +240,7 @@ svg.i{width:16px;height:16px;flex:none}
   <section id="inline" class="on">
     <div class="stage" id="stage">
       <div class="menubar"><b></b><b>WhatsApp</b><span>File</span><span>Edit</span><span>View</span>
-        <span class="r"><span class="mbicon" title="Entrelinha">≡</span><span>Mon 30 Nov 09:41</span></span></div>
+        <span class="r"><span class="mbicon" title="Lyno">≡</span><span>Mon 30 Nov 09:41</span></span></div>
       <div class="samples"><div class="seg" id="sample"><button class="on" data-x="en">English sample</button><button data-x="pt">Portuguese sample</button></div></div>
       <div class="win">
         <div class="titlebar"><div class="dots"><i></i><i></i><i></i></div>Synthetic chat · test field</div>
@@ -279,7 +280,7 @@ svg.i{width:16px;height:16px;flex:none}
         <div><p class="label">Apple Intelligence off (never shown as "correct")</p>
           <div class="glass card static"><div class="big"><div class="ico" style="background:color-mix(in srgb,var(--gram) 20%,transparent);color:var(--gram)">!</div><div><b>AI review is off</b><div class="why" style="margin:0">Apple Intelligence is not enabled. Spelling and rules still work.</div></div></div>
           <div class="acts" style="margin-top:10px;flex-wrap:wrap"><button class="btn primary">Use Ollama <span class="tag-local">local</span></button><button class="btn">Choose another engine…</button></div>
-          <div class="why" style="margin:8px 0 0;font-size:11px">Ollama shows only when it's running. Turn Apple Intelligence back on and Entrelinha switches back by itself.</div></div></div>
+          <div class="why" style="margin:8px 0 0;font-size:11px">Ollama shows only when it's running. Turn Apple Intelligence back on and Lyno switches back by itself.</div></div></div>
         <div><p class="label">Apple Intelligence getting ready (model downloading)</p>
           <div class="glass card static"><div class="big"><div class="ico spin-ico" style="background:color-mix(in srgb,var(--brand) 18%,transparent);color:var(--brand)">◆</div><div><b>AI review is getting ready</b><div class="why" style="margin:0">Apple Intelligence is still downloading. Spelling and rules work now; AI review starts on its own.</div></div></div>
           <div class="prog"><i></i></div></div></div>
@@ -301,7 +302,7 @@ svg.i{width:16px;height:16px;flex:none}
       <div class="menubar"><b></b><b>Finder</b><span>File</span><span>Edit</span>
         <span class="r"><span class="mbicon on">≡</span><span>Mon 30 Nov 09:41</span></span></div>
       <div class="glass menu">
-        <div class="mh"><div class="logo">e</div><div><b>Entrelinha</b><div class="status" id="mstatus">Active in WhatsApp</div></div></div>
+        <div class="mh"><div class="logo"></div><div><b>Lyno</b><div class="status" id="mstatus">Active in WhatsApp</div></div></div>
         <div class="stats"><div class="stat"><b>14</b><small>fixes today</small></div><div class="stat"><b>0.8s</b><small>avg AI</small></div><div class="stat"><b>0</b><small>sent online</small></div></div>
         <div class="sep"></div>
         <div class="mi">Check while typing<span class="sw on" id="sw1"></span></div>
@@ -312,7 +313,7 @@ svg.i{width:16px;height:16px;flex:none}
         <div class="mi">Review language<span class="muted">Auto (PT/EN)</span></div>
         <div class="sep"></div>
         <div class="mi">Settings…<span class="muted">⌘,</span></div>
-        <div class="mi">Quit Entrelinha<span class="muted">⌘Q</span></div>
+        <div class="mi">Quit Lyno<span class="muted">⌘Q</span></div>
       </div>
     </div>
   </section>
@@ -323,7 +324,7 @@ svg.i{width:16px;height:16px;flex:none}
       <div class="cc">
         <div class="cc-top">
           <div class="dots"><i></i><i></i><i></i></div>
-          <div class="logo sm">e</div><b>Entrelinha</b>
+          <div class="logo sm"></div><b>Lyno</b>
           <button class="hchip" data-p="perm" data-ic="a11y">Accessibility on</button>
           <button class="hchip" data-p="privacy" data-ic="lock" id="hpriv">Stays on this Mac</button>
           <span class="spacer"></span>
@@ -427,7 +428,7 @@ function render(){
   const open_=openIssues();const b=document.createElement('div');
   const n={spell:0,gram:0,style:0};open_.forEach(k=>n[s.issues[k].kind]++);const t=open_.length||1;
   b.className='badge'+(open_.length?'':' clear');b.style.setProperty('--a',n.spell/t*100+'%');b.style.setProperty('--b',(n.spell+n.gram)/t*100+'%');
-  b.innerHTML=open_.length?`<span>${open_.length}</span>`:'✓';b.title='Entrelinha';b.onclick=e=>{e.stopPropagation();open_.length?open(open_[0]):(tab='rewrite',open(null))};field.append(b);
+  b.innerHTML=open_.length?`<span>${open_.length}</span>`:'✓';b.title='Lyno';b.onclick=e=>{e.stopPropagation();open_.length?open(open_[0]):(tab='rewrite',open(null))};field.append(b);
 }
 const openIssues=()=>Object.keys(SAMPLES[cur].issues).filter(k=>!SAMPLES[cur].issues[k].done&&!SAMPLES[cur].issues[k].ignored);
 function poolFor(t){const s=SAMPLES[cur];return openIssues().filter(k=>t==='style'?s.issues[k].kind==='style':s.issues[k].kind!=='style')}
@@ -489,7 +490,7 @@ $('#sw1').onclick=e=>{e.target.classList.toggle('on');const on=e.target.classLis
 
 // ---------- settings ----------
 const PAGES={
-general:`<h2>General</h2><p class="lead">How Entrelinha looks and behaves.</p>
+general:`<h2>General</h2><p class="lead">How Lyno looks and behaves.</p>
  <div class="group"><div class="row"><div class="t">Check while typing<small>Review after a short pause. Changes still need your click.</small></div><div class="ctl"><span class="sw on"></span></div></div>
  <div class="row"><div class="t">Shortcut<small>Open the suggestion at the cursor</small></div><div class="ctl"><span class="sel">⌥ E</span></div></div>
  <div class="row"><div class="t">Interface language</div><div class="ctl"><span class="sel">System (Português)</span></div></div>
@@ -523,20 +524,20 @@ engines:`<h2>Engines</h2><p class="lead">Spelling and rules always run on this M
   <label></label><div style="display:flex;gap:8px;align-items:center"><button class="btn primary" id="test">Test connection</button><span class="why" style="margin:0">Sends one synthetic sentence.</span></div>
   <div id="res" hidden></div>
  </div></div>
- <div class="row" style="padding:6px 2px"><span class="why" style="margin:0">Entrelinha never switches to an online engine on its own.</span><span class="ctl"><button class="btn">Test engine</button></span></div>`,
+ <div class="row" style="padding:6px 2px"><span class="why" style="margin:0">Lyno never switches to an online engine on its own.</span><span class="ctl"><button class="btn">Test engine</button></span></div>`,
 apps:`<h2>Apps & sites</h2><p class="lead">Turn review on or off per app or website.</p>
  <div class="group">${[["WhatsApp","#25d366","W","Validated"],["Aside","#5e5ce6","A","Testing"],["ZapFast","#ff9500","Z","Testing"],["Slack","#4a154b","S","Off"],["Mail","#0a84ff","✉","On"]].map(a=>`<div class="row"><span class="chip" style="box-shadow:none;margin:0;padding:0"><span class="av" style="background:${a[1]};width:26px;height:26px;border-radius:7px;font-size:13px">${a[2]}</span></span><div class="t">${a[0]}<small>${a[3]}</small></div><div class="ctl"><span class="sw ${a[3]==='Off'?'':'on'}"></span></div></div>`).join('')}</div>
  <div class="group"><div class="row"><div class="t">Blocked sites<small>Never read fields on these domains</small></div></div><div class="words"><span class="word">bank.example.com ×</span><span class="word">*.internal ×</span><span class="word">+ Add site</span></div></div>`,
-dict:`<h2>Dictionary</h2><p class="lead">Words Entrelinha should never flag. Ignored suggestions are stored as hashes, not text.</p>
- <div class="group"><div class="words">${["Acme","Entrelinha","OpenCode","Kysely","Statsig","DMA","gql.tada","Expo","PR","rebase"].map(w=>`<span class="word">${w} ×</span>`).join('')}<span class="word" style="background:none;box-shadow:0 0 0 1px var(--line)">+ Add word</span></div></div>
+dict:`<h2>Dictionary</h2><p class="lead">Words Lyno should never flag. Ignored suggestions are stored as hashes, not text.</p>
+ <div class="group"><div class="words">${["Acme","Lyno","OpenCode","Kysely","Statsig","DMA","gql.tada","Expo","PR","rebase"].map(w=>`<span class="word">${w} ×</span>`).join('')}<span class="word" style="background:none;box-shadow:0 0 0 1px var(--line)">+ Add word</span></div></div>
  <div class="group"><div class="row"><div class="t">Ignored suggestions<small>37 items · kept per sentence</small></div><div class="ctl"><button class="btn">Clear</button></div></div></div>`,
 privacy:`<h2>Privacy</h2><p class="lead">Where your text goes right now.</p>
- <div class="flow"><span class="chip"><span class="av" style="background:#25d366">W</span>Focused field</span>→<span class="chip"><span class="av" style="background:linear-gradient(135deg,#5e5ce6,#bf5af2)">e</span>Entrelinha</span>→<span class="chip"><span class="av" style="background:#1d1d1f"></span>Apple Intelligence</span><span class="tag local" style="margin-left:auto">Never leaves this Mac</span></div>
+ <div class="flow"><span class="chip"><span class="av" style="background:#25d366">W</span>Focused field</span>→<span class="chip"><span class="av" style="background:linear-gradient(135deg,#5e5ce6,#bf5af2)">e</span>Lyno</span>→<span class="chip"><span class="av" style="background:#1d1d1f"></span>Apple Intelligence</span><span class="tag local" style="margin-left:auto">Never leaves this Mac</span></div>
  <div class="group" style="margin-top:14px"><div class="row"><div class="t">Skip password and protected fields<small>Always on; can't be disabled</small></div><div class="ctl"><span class="sw on" style="opacity:.6"></span></div></div>
  <div class="row"><div class="t">Store review history</div><div class="ctl"><span class="sw"></span></div></div>
  <div class="row"><div class="t">Max text per review<small>Longer fields are skipped</small></div><div class="ctl"><span class="sel">4,000 characters</span></div></div>
  <div class="row"><div class="t">Diagnostics<small>Counts and timings only, never text</small></div><div class="ctl"><span class="sw"></span></div></div></div>`,
-perm:`<h2>Permissions</h2><p class="lead">macOS controls these. Entrelinha can't change them for you.</p>
+perm:`<h2>Permissions</h2><p class="lead">macOS controls these. Lyno can't change them for you.</p>
  <div class="group"><div class="row"><div class="ico" style="background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok)">✓</div><div class="t">Accessibility<small>Read the focused field, place underlines, apply changes</small></div><div class="ctl"><span class="tag local">Granted</span></div></div>
  <div class="row"><div class="ico" style="background:var(--hover)">${I.ai}</div><div class="t">Apple Intelligence<small>Enabled in System Settings › Apple Intelligence & Siri</small></div><div class="ctl"><span class="tag local">Available</span></div></div></div>
  <button class="btn">Open Privacy & Security…</button>`

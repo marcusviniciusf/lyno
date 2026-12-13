@@ -16,12 +16,25 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let image = NSImage(systemSymbolName: "text.badge.checkmark", accessibilityDescription: nil)
-            ?? NSImage(systemSymbolName: "checkmark.bubble", accessibilityDescription: nil) ?? NSImage()
+        // A monochrome L and underline remain legible on either menu bar appearance.
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            let mark = NSBezierPath()
+            mark.lineWidth = 2.4
+            mark.lineCapStyle = .round
+            mark.lineJoinStyle = .round
+            mark.move(to: NSPoint(x: 9, y: 16))
+            mark.line(to: NSPoint(x: 5.5, y: 6))
+            mark.line(to: NSPoint(x: 14, y: 6))
+            mark.move(to: NSPoint(x: 4, y: 2))
+            mark.line(to: NSPoint(x: 12.5, y: 2))
+            NSColor.black.setStroke()
+            mark.stroke()
+            return true
+        }
         image.isTemplate = true
         statusItem.button?.image = image
-        statusItem.button?.toolTip = "Entrelinha"
-        statusItem.button?.setAccessibilityLabel(L.t("Entrelinha, assistente de escrita", "Entrelinha writing assistant"))
+        statusItem.button?.toolTip = "Lyno"
+        statusItem.button?.setAccessibilityLabel(L.t("Lyno, assistente de escrita", "Lyno writing assistant"))
         NotificationCenter.default.addObserver(self, selector: #selector(buildMenus), name: .interfaceLanguageChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(refreshAccess), name: .accessibilityChanged, object: nil)
         NativeReview.shared.start()
@@ -43,7 +56,7 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             EngineSelection.override = CommandLine.arguments[index + 1]
         }
         if CommandLine.arguments.contains("--open-popover") { NativeReview.shared.autoOpenPopover = true }
-        // Asks macOS to list Entrelinha under Accessibility, as the "Allow access" button does.
+        // Asks macOS to list Lyno under Accessibility, as the "Allow access" button does.
         if CommandLine.arguments.contains("--request-access") { PermissionMonitor.shared.request() }
         if CommandLine.arguments.contains("--select-fix") { NativeReview.shared.autoSelectionFix = true }
         if CommandLine.arguments.contains("--select-fix-apply") { NativeReview.shared.autoSelectionFix = true; NativeReview.shared.autoAccept = true }
@@ -56,17 +69,17 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.async { self.recordOwnMenuState() }
     }
     @objc func buildMenus() {
-        let main = NSMenu(), root = NSMenuItem(), submenu = NSMenu(title: "Entrelinha")
-        for (title, action, key) in [(L.t("Abrir Entrelinha…", "Open Entrelinha…"), #selector(showWindow), ""),
+        let main = NSMenu(), root = NSMenuItem(), submenu = NSMenu(title: "Lyno")
+        for (title, action, key) in [(L.t("Abrir Lyno…", "Open Lyno…"), #selector(showWindow), ""),
                                      (L.t("Ajustes…", "Settings…"), #selector(showWindow), ","),
                                      (L.t("Mostrar menu na barra", "Show menu bar menu"), #selector(showStatusMenu), "")] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; submenu.addItem(item)
         }
         submenu.addItem(.separator())
-        let quitItem = NSMenuItem(title: L.t("Sair do Entrelinha", "Quit Entrelinha"), action: #selector(quit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L.t("Sair do Lyno", "Quit Lyno"), action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self; submenu.addItem(quitItem); root.submenu = submenu; main.addItem(root); NSApp.mainMenu = main
         // Native status menu: checkable review toggle, actionable permission row, standard shortcuts.
-        let menu = NSMenu(title: "Entrelinha"); menu.delegate = self
+        let menu = NSMenu(title: "Lyno"); menu.delegate = self
         reviewItem = NSMenuItem(title: L.t("Revisar ao digitar", "Check while typing"), action: #selector(toggleReview), keyEquivalent: "")
         reviewItem.target = self; menu.addItem(reviewItem)
         accessItem = NSMenuItem(title: "", action: #selector(requestAccess), keyEquivalent: ""); accessItem.target = self; menu.addItem(accessItem)
@@ -87,7 +100,7 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settingsItem = NSMenuItem(title: L.t("Ajustes…", "Settings…"), action: #selector(showWindow), keyEquivalent: ",")
         settingsItem.target = self; menu.addItem(settingsItem)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: L.t("Sair do Entrelinha", "Quit Entrelinha"), action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L.t("Sair do Lyno", "Quit Lyno"), action: #selector(quit), keyEquivalent: "q")
         quit.target = self; menu.addItem(quit)
         statusItem.menu = menu; refreshAccess(); refreshReview()
     }
@@ -132,13 +145,13 @@ final class EntrelinhaApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func showStatusMenu() { DispatchQueue.main.async { self.statusItem.button?.performClick(nil) } }
     func menuWillOpen(_ menu: NSMenu) { menuOpened = true; PermissionMonitor.shared.refresh(); refreshAccess(); refreshPause() }
     func recordOwnMenuState() {
-        let state: [String: Any] = ["name": "Entrelinha", "statusItemVisible": statusItem.isVisible,
+        let state: [String: Any] = ["name": "Lyno", "statusItemVisible": statusItem.isVisible,
                                   "buttonWindowVisible": statusItem.button?.window?.isVisible ?? false,
                                   "menuOpened": menuOpened, "accessibilityTrusted": PermissionMonitor.shared.trusted,
                                   "interfaceLanguage": L.language, "languagePreference": L.selection,
                                   "reviewState": NativeReview.shared.state.rawValue, "reviewEnabled": NativeReview.shared.isEnabled,
                                   "reviewDiagnostics": NativeReview.shared.diagnostics]
-        let target = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("entrelinha-ui-state.json")
+        let target = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("lyno-ui-state.json")
         if let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) { try? data.write(to: target, options: .atomic) }
     }
     @objc func quit() { NSApp.terminate(nil) }

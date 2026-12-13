@@ -50,10 +50,10 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           mkdir -p dist stage
-          ditto -c -k --keepParent work/Entrelinha.app "dist/Entrelinha-$version.zip"
-          cp -R work/Entrelinha.app stage/
+          ditto -c -k --keepParent work/Lyno.app "dist/Lyno-$version.zip"
+          cp -R work/Lyno.app stage/
           ln -s /Applications stage/Applications
-          hdiutil create -volname Entrelinha -srcfolder stage -ov -format UDZO "dist/Entrelinha-$version.dmg"
+          hdiutil create -volname Lyno -srcfolder stage -ov -format UDZO "dist/Lyno-$version.dmg"
           (cd dist && shasum -a 256 ./*.zip ./*.dmg > checksums.txt)
 
       - name: Create draft release
@@ -62,4 +62,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             dist/*.zip dist/*.dmg dist/checksums.txt \
-            --draft --title "Entrelinha $GITHUB_REF_NAME" --generate-notes
+            --draft --title "Lyno $GITHUB_REF_NAME" --generate-notes

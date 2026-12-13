@@ -1,8 +1,8 @@
-# PRD — Entrelinha
+# PRD — Lyno
 
 Version: 0.5 · 2026-10-26 (English translation, 2026-12-10)
 Status: consolidated requirements; native prototype in validation
-Product name: Entrelinha
+Product name: Lyno
 
 ## 1. Vision
 
@@ -236,7 +236,7 @@ Compiled build and tested backend do not equal inline acceptance: record real te
 
 ## 22. Lightweight app and optional local model — 2026-10-24 decision
 
-Confirmed priority: keep Entrelinha light. No language model is bundled or downloaded mandatorily. A locally installed engine does not mean offline inference: the destination depends on the chosen model/provider.
+Confirmed priority: keep Lyno light. No language model is bundled or downloaded mandatorily. A locally installed engine does not mean offline inference: the destination depends on the chosen model/provider.
 
 ### Later evolution
 

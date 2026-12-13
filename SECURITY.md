@@ -2,7 +2,7 @@
 
 ## Threat model
 
-- Entrelinha reads the focused text field through the macOS Accessibility API. Text is reviewed locally first; only the engine the user chose can receive it.
+- Lyno reads the focused text field through the macOS Accessibility API. Text is reviewed locally first; only the engine the user chose can receive it.
 - Password fields and protected content are skipped before any read or engine call. Secure subroles and `AXProtectedContent` are checked on every poll.
 - API keys are stored in the macOS Keychain. They are never written to UserDefaults, logs, traces or source, and never echoed back in Settings.
 - Remote engines require HTTPS. Plain HTTP is accepted only for loopback hosts (`localhost`, `127.0.0.1`, `::1`). Redirects are refused so credentials cannot follow them to another host.

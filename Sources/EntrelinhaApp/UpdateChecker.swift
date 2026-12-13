@@ -28,7 +28,7 @@ final class UpdateChecker {
     private func fetch() {
         guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let current = SemanticVersion(version),
-              let endpoint = URL(string: "https://api.github.com/repos/marcusviniciusf/entrelinha/releases/latest") else { return }
+              let endpoint = URL(string: "https://api.github.com/repos/marcusviniciusf/lyno/releases/latest") else { return }
         var request = URLRequest(url: endpoint)
         request.timeoutInterval = 10
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")

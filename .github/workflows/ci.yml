@@ -25,4 +25,4 @@ jobs:
       - name: Bundle and verify signature
         run: |
           scripts/bundle.sh release
-          codesign --verify --strict work/Entrelinha.app
+          codesign --verify --strict work/Lyno.app
