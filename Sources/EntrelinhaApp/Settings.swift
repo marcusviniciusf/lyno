@@ -657,6 +657,9 @@ final class SettingsController: NSObject {
 
     @objc private func changePreset() {
         guard let item = Self.presets.first(where: { $0.name == preset.titleOfSelectedItem }) else { return }
+        // Never carry an unsaved key across provider selections.
+        apiKeyField.stringValue = ""
+        apiKeyField.placeholderString = "sk-…"
         if !item.url.isEmpty { baseURLField.stringValue = item.url }
         if !item.model.isEmpty { remoteModelField.stringValue = item.model }
     }

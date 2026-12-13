@@ -6,6 +6,17 @@ import FoundationModels
 
 // On-device Apple Intelligence engine. The model is small (4096 tokens), so long fields stay local.
 final class AppleIntelligenceReview: ReviewEngine {
+    #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private static var greedyOptions: GenerationOptions {
+        #if compiler(>=6.4)
+        GenerationOptions(samplingMode: .greedy)
+        #else
+        GenerationOptions(sampling: .greedy)
+        #endif
+    }
+    #endif
+
     static var isAvailable: Bool {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) { return SystemLanguageModel.default.isAvailable }
@@ -89,7 +100,7 @@ final class AppleIntelligenceReview: ReviewEngine {
                             : try ReviewPrompt.parts(source: piece.text, language: language, part: .issues, flagged: pieceFlagged)
                         let corrected = try await LanguageModelSession(instructions: pieceParts.instructions)
                             .respond(to: pieceParts.input, generating: GeneratedCorrection.self,
-                                     options: GenerationOptions(samplingMode: .greedy)).content.corrected
+                                     options: Self.greedyOptions).content.corrected
                         var found = CorrectionDiff.issues(source: source, within: piece.range, corrected: corrected, explanation: why)
                         // The full review often keeps a lone typo as a name ("wong" -> "Wong"). A short call on the
                         // original text fixes only the flagged words; only changes to those words are kept.
@@ -139,7 +150,7 @@ final class AppleIntelligenceReview: ReviewEngine {
         by the word the writer most likely meant. Keep the input's language. Change nothing else.
         """)
         return try await session.respond(to: "Input: \(text)\nMisspelled words: \(words.joined(separator: ", "))", generating: GeneratedCorrection.self,
-                                         options: GenerationOptions(samplingMode: .greedy)).content.corrected
+                                         options: Self.greedyOptions).content.corrected
     }
     #endif
 
