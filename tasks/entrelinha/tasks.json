@@ -2,7 +2,7 @@
   "project": "entrelinha",
   "description": "",
   "prefix": "ENT",
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-14",
   "tasks": [
     {
       "id": "ENT-001",
@@ -636,6 +636,26 @@
       ],
       "completed_at": "2026-12-13",
       "evidence": "Preview 0.1.0 from 051660f. GitHub CI 49134503011 passed including warnings-as-errors, tests and signed bundle. 153 tests locally. Universal arm64 + x86_64, ad hoc, not notarized. Anonymous ZIP SHA-256 matched. Homebrew tap b0b4ab2: brew install --cask --appdir=<isolated> marcusviniciusf/tap/lyno, codesign --verify --strict --deep and cmp passed. Uninstalled only test copy. Logs work/qa-ENT-045/. No Intel runtime or remote provider validation."
+    },
+    {
+      "id": "ENT-056",
+      "title": "Atualizar READMEs EN e PT com interface simplificada",
+      "description": "Validar links locais, capturas, instruções e distinguir prévia publicada.",
+      "status": "completed",
+      "priority": "medium",
+      "phase": "A",
+      "created_at": "2026-12-14",
+      "updated_at": "2026-12-14",
+      "history": [
+        {
+          "at": "2026-12-14",
+          "from_status": "in_progress",
+          "to_status": "completed",
+          "evidence": "EN and PT relative paths, anchors and PNGs checked. GitHub release preview-0.1.0 ZIP and checksums confirmed, cask matches. git diff --check passed."
+        }
+      ],
+      "completed_at": "2026-12-14",
+      "evidence": "EN and PT relative paths, anchors and PNGs checked. GitHub release preview-0.1.0 ZIP and checksums confirmed, cask matches. git diff --check passed."
     }
   ],
   "schema_version": 1
